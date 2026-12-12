@@ -1,0 +1,9 @@
+Extract the invoice as JSON with keys vendor, date (YYYY-MM-DD), total (integer, rupiah) and items
+(a list of {name, qty, price}). Dates in the text are day/month/year.
+
+Example
+Text: WARUNG BU SRI 03/02/2026 Nasi goreng 2x15.000 TOTAL 30.000
+JSON: {"vendor": "Warung Bu Sri", "date": "2026-02-03", "total": 30000, "items": [{"name": "Nasi goreng", "qty": 2, "price": 15000}]}
+
+Text: {{ text }}
+JSON:

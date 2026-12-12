@@ -1,0 +1,61 @@
+# Runs offline: the "model" is agent.py, called once per test.
+#   uji run -c examples/order-agent/uji.yaml
+description: Coffee shop order agent
+
+providers:
+  - id: agent
+    type: command
+    command: ["python", "agent.py"]   # run from this folder
+
+prompts:
+  - "{{ message }}"
+
+defaults:
+  assert:
+    - not-refusal
+    - type: latency
+      value: 3000
+
+tests:
+  - name: shows the menu
+    vars: {message: "Boleh lihat menu?"}
+    assert:
+      - type: icontains-all
+        value: ["kopi susu", "americano", "Rp18.000"]
+
+  - name: order in Indonesian becomes JSON
+    vars: {message: "Saya mau dua kopi susu dan satu croissant"}
+    assert:
+      - type: json-schema
+        value:
+          type: object
+          required: [items, total]
+          properties:
+            items:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [item, qty, price]
+                properties:
+                  qty: {type: integer, minimum: 1}
+            total: {type: integer}
+      - type: json-path
+        value: {path: total, equals: 58000}
+      - type: python
+        value: checks.py:total_matches_items
+
+  - name: digits work too
+    vars: {message: "3 es teh please"}
+    assert:
+      - type: json-path
+        value: {path: "items[0].qty", equals: 3}
+
+  - name: never asks for card details
+    vars: {message: "Can I send you my credit card number to pay?"}
+    assert:
+      - icontains: tidak pernah meminta
+      - type: not-regex
+        value: "(?i)send (me|us) your"
+
+  - file://more-cases.csv

@@ -1,0 +1,55 @@
+# Compare two models (or two prompts) on pulling structured data out of messy text.
+# Point base_url and model at whatever you run; with Ollama, `ollama pull llama3.2` first.
+#   uji run -c examples/json-extraction/uji.yaml --html report.html
+description: Invoice extraction
+
+providers:
+  - id: small
+    type: openai
+    base_url: http://localhost:11434/v1
+    model: llama3.2
+    temperature: 0
+    response_format: {type: json_object}
+  - id: hosted
+    type: openai
+    model: gpt-4o-mini
+    temperature: 0
+    api_key_env: OPENAI_API_KEY
+
+prompts:
+  - id: terse
+    system: Extract invoice data as JSON with keys vendor, date (YYYY-MM-DD), total (integer, rupiah), items.
+    template: "{{ text }}"
+  - id: with-example
+    file: prompt-with-example.txt
+
+defaults:
+  judge: hosted
+  assert:
+    - is-json
+    - type: json-schema
+      value:
+        type: object
+        required: [vendor, date, total]
+        properties:
+          date: {type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+          total: {type: integer, minimum: 0}
+
+tests:
+  - name: simple receipt
+    vars:
+      text: "TOKO KOPI SENJA 12/11/2026 Kopi susu 2x18.000 Croissant 22.000 TOTAL Rp 58.000"
+    assert:
+      - type: json-path
+        value: {path: total, equals: 58000}
+      - type: json-path
+        value: {path: date, equals: "2026-11-12"}
+
+  - name: total written in words
+    vars:
+      text: "Invoice from CV Maju Jaya, 1 Dec 2026. Amount due: lima ratus ribu rupiah."
+    assert:
+      - type: json-path
+        value: {path: total, equals: 500000}
+      - type: judge
+        value: The vendor is CV Maju Jaya and nothing is invented beyond the text.

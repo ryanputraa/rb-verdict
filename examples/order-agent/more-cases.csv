@@ -1,0 +1,3 @@
+__name,message,__expected,__assert
+greeting gets a nudge,Halo,menu,max-length:120
+unknown item,Saya mau martabak,mau pesan apa,not-is-json
