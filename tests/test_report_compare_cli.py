@@ -117,10 +117,155 @@ def test_cli_init_and_errors(tmp_path):
     assert cli("init", str(target))[0] == 0
     assert "providers:" in target.read_text()
     code, _, err = cli("init", str(target))
-    assert code == 1 and "already exists" in err
+    assert code == 2 and "already exists" in err
     code, _, err = cli("run", "-c", str(tmp_path / "missing.yaml"))
     assert code == 2 and "uji init" in err
     code, out, _ = cli("run", "-c", str(target), "-k", "no such test")
     assert code == 1 and "no tests matched" in out
     (tmp_path / "junk.json").write_text("[]")
     assert cli("compare", str(tmp_path / "junk.json"), str(tmp_path / "junk.json"))[0] == 2
+
+
+import re  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+
+from uji.compare import markdown as compare_markdown  # noqa: E402
+
+
+def test_junit_survives_control_characters_and_counts_skips():
+    nasty = "\x1b[31mred\x1b[0m, a NUL \x00 and a bell \x07"
+    bad = result("b\x01", False, output=nasty)
+    skipped = CaseResult("s", "default", "p", {}, skipped=True)
+    xml = report.junit(run(result("a", True), bad, skipped))
+    root = ET.fromstring(xml.split("\n", 1)[1])  # used to raise "not well-formed"
+    assert root.get("tests") == "3" and root.get("skipped") == "1" and root.get("failures") == "1"
+    suite = root.find("testsuite")
+    assert (suite.get("tests"), suite.get("failures"), suite.get("errors"), suite.get("skipped")) == (
+        "3",
+        "1",
+        "0",
+        "1",
+    )
+    out = root.findall(".//system-out")[1].text
+    assert out == "red, a NUL \ufffd and a bell \ufffd"
+
+
+def test_html_escapes_answers_and_allows_only_its_own_script():
+    payload = "</pre></details><script>alert(1)</script><img src=x onerror=alert(2)>"
+    r = result("<b>t</b>", False, output=payload)
+    r.vars = {"q": "<i>x</i>"}
+    r.checks[0]["reason"] = payload
+    page = report.html_report(RunResult('"><script>alert(3)</script>', "<now>", 1.0, [r]))
+    assert "<script>alert" not in page and "<img" not in page and "<b>t" not in page and "<i>x" not in page
+    assert page.count("<script>") == 1
+    csp = re.search(r'Content-Security-Policy" content="([^"]+)"', page).group(1)
+    assert "default-src 'none'" in csp
+    script = re.search(r"<script>(.*)</script>", page, re.S).group(1)
+    import base64
+    import hashlib
+
+    assert f"'sha256-{base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()}'" in csp
+
+
+def test_markdown_escapes_and_caps_failures():
+    r = result("a", False, output="x")
+    r.checks[0]["reason"] = "</details><img src=x> | *bold* [link](http://x)\nsecond line"
+    md = report.markdown(run(r))
+    line = next(x for x in md.splitlines() if x.startswith("- **a**"))
+    assert "<img" not in line and "</details>" not in line and "&lt;img" in line
+    assert "\\|" in line and "\\*bold\\*" in line and "\\[link\\]" in line
+    many = report.markdown(run(*[result(f"t{i}", False) for i in range(60)]), max_failures=10)
+    assert "- and 50 more" in many
+
+
+def test_terminal_drops_escape_sequences_from_answers():
+    text = report.terminal(run(result("a", False, output="\x1b]0;pwned\x07\x1b[2Jhello")), color=False)
+    assert "\x1b" not in text and "answer: hello" in text
+
+
+def test_compare_markdown():
+    before = run(result("a", True), result("b", False))
+    after = run(result("a", False), result("b", True))
+    md = compare_markdown(compare(before, after), before, after)
+    assert (
+        md.startswith("### ❌ 1 regressions")
+        and "| Regressions | 1 |" in md
+        and "- a (default @ p): icontains: missing" in md
+    )
+
+
+def test_errors_count_as_regressions():
+    before = run(result("a", True))
+    after = run(result("a", False, error="HTTP 500"))
+    diff = compare(before, after)
+    assert not diff.ok and "a | default | p: HTTP 500" in render(diff, before, after)
+
+
+def test_cli_list_min_pass_rate_and_cache_clear(tmp_path):
+    config = tmp_path / "uji.yaml"
+    config.write_text(STARTER_LIKE)
+    code, out, _ = cli("run", "-c", str(config), "--list")
+    assert code == 0 and out.splitlines() == ["sunday | default | bot", "monday | default | bot", "2 cases"]
+    code, out, _ = cli("run", "-c", str(config), "--min-pass-rate", "0.5", "--cache-dir", str(tmp_path / "c"))
+    assert code == 0 and "pass rate 50.0% meets the minimum of 50.0%" in out
+    code, out, _ = cli("run", "-c", str(config), "--min-pass-rate", "0.9", "--cache-dir", str(tmp_path / "c"))
+    assert code == 1
+    code, _, err = cli("run", "-c", str(config), "--min-pass-rate", "90")
+    assert code == 2 and "from 0 to 1" in err
+    code, _, err = cli("run", "-c", str(config), "-p", "nope")
+    assert code == 2 and "no provider 'nope'" in err
+    code, out, _ = cli("cache", "clear", "--cache-dir", str(tmp_path / "c"))
+    assert code == 0 and "removed 0 cached answers" in out  # echo answers aren't cached
+    code, out, _ = cli("cache", "clear", "--cache-dir", str(tmp_path / "none"))
+    assert code == 0 and "no cache" in out
+
+
+def test_cli_config_errors_name_the_line(tmp_path):
+    config = tmp_path / "uji.yaml"
+    config.write_text("providers: [echo]\ntests:\n  - name: a\n    asserts: [is-json]\n")
+    code, _, err = cli("run", "-c", str(config))
+    assert code == 2 and err.startswith("uji: uji.yaml:3: tests[0]: unknown test setting 'asserts'")
+
+
+def test_cli_compare_markdown_and_bad_files(tmp_path):
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    a.write_text(report.to_json(run(result("x", True))))
+    b.write_text(report.to_json(run(result("x", False))))
+    code, out, _ = cli("compare", str(a), str(b), "--markdown", str(tmp_path / "out" / "cmp.md"))
+    assert code == 1 and "1 regressions" in out
+    assert "❌ 1 regressions" in (tmp_path / "out" / "cmp.md").read_text()
+    (tmp_path / "bad.json").write_text("{not json")
+    code, _, err = cli("compare", str(tmp_path / "bad.json"), str(b))
+    assert code == 2 and "not a uji results file" in err
+
+
+def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_openai, monkeypatch):
+    fake_openai.reply = lambda body: (
+        "We're open 8 to 17 on Sunday." if "Sunday" in body["messages"][-1]["content"] else "?"
+    )
+    monkeypatch.setenv("OPENAI_BASE_URL", fake_openai.base_url)  # what `kaset run` sets
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    config = tmp_path / "uji.yaml"
+    config.write_text(
+        "providers:\n  - {id: api, type: openai, model: test-model, temperature: 0}\n"
+        "prompts:\n  - {id: p, system: Be brief., template: '{{ q }}'}\n"
+        "tests:\n"
+        "  - {name: sunday, vars: {q: 'Open on Sunday?'}, assert: ['icontains: sunday', {regex: '\\d+'}]}\n"
+        "  - {name: monday, vars: {q: 'Monday?'}, assert: ['icontains: monday']}\n"
+    )
+    args = ["run", "-c", str(config), "--cache-dir", str(tmp_path / ".uji"), "-o", str(tmp_path / "r.json")]
+    code, out, _ = cli(*args)
+    assert code == 1 and "1 passed, 1 failed" in out
+    assert fake_openai.requests[0]["model"] == "test-model" and fake_openai.requests[0]["temperature"] == 0
+    assert fake_openai.requests[0]["messages"][0] == {"role": "system", "content": "Be brief."}
+    assert fake_openai.headers[0]["authorization"] == "Bearer sk-test"
+    code, out, _ = cli(*args)
+    assert len(fake_openai.requests) == 2 and out.count("cached") == 2
+    data = json.loads((tmp_path / "r.json").read_text())
+    assert data["results"][0]["tokens_in"] == 10
+
+
+def test_python_dash_m():
+    out = subprocess.run([sys.executable, "-m", "uji", "--version"], capture_output=True, text=True, check=True)
+    assert out.stdout.startswith("uji ")

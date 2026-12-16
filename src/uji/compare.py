@@ -1,9 +1,14 @@
-"""What changed between two runs: the check to put in front of a prompt change."""
+"""What changed between two runs: the check to put in front of a prompt change.
+
+Results are matched by test name, prompt id and provider id. A result that passed before and
+doesn't now (failed, or errored) is a regression; ``uji compare`` exits 1 when there is one.
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .report import first_problem, md_case, md_text
 from .runner import CaseResult, RunResult
 
 
@@ -51,8 +56,7 @@ def render(diff: Diff, before: RunResult, after: RunResult) -> str:
     if diff.regressions:
         lines.append(f"{len(diff.regressions)} regressions:")
         for _prev, now in diff.regressions:
-            why = now.error or next((f"{c['type']}: {c['reason']}" for c in now.checks if not c["passed"]), "")
-            lines.append(f"  - {now.key}: {why}")
+            lines.append(f"  - {now.key}: {first_problem(now)}")
     if diff.fixes:
         lines.append(f"{len(diff.fixes)} fixed:")
         lines += [f"  + {now.key}" for _, now in diff.fixes]
@@ -64,3 +68,36 @@ def render(diff: Diff, before: RunResult, after: RunResult) -> str:
         lines.append(f"{len(diff.removed)} no longer run")
     lines.append(f"{diff.unchanged} unchanged and passing")
     return "\n".join(lines)
+
+
+def markdown(diff: Diff, before: RunResult, after: RunResult) -> str:
+    """The comparison for a pull request comment or ``$GITHUB_STEP_SUMMARY``."""
+    b, a = before.summary, after.summary
+    head = "✅ no regressions" if diff.ok else f"❌ {len(diff.regressions)} regressions"
+    out = [
+        f"### {head}",
+        "",
+        f"Pass rate {b['pass_rate']:.0%} → {a['pass_rate']:.0%}, average score {diff.score_delta:+.3f}.",
+        "",
+        "| | Count |",
+        "| --- | ---: |",
+        f"| Regressions | {len(diff.regressions)} |",
+        f"| Fixed | {len(diff.fixes)} |",
+        f"| Still failing | {len(diff.still_failing)} |",
+        f"| New | {len(diff.added)} |",
+        f"| No longer run | {len(diff.removed)} |",
+        f"| Unchanged and passing | {diff.unchanged} |",
+    ]
+    if diff.regressions:
+        out += ["", "**Regressions**", ""]
+        out += [f"- {md_case(now)}: {md_text(first_problem(now))}" for _, now in diff.regressions[:50]]
+        if len(diff.regressions) > 50:
+            out.append(f"- and {len(diff.regressions) - 50} more")
+    if diff.fixes:
+        out += ["", "<details><summary>Fixed</summary>", ""]
+        out += [
+            f"- {md_text(now.test, 120)} ({md_text(now.prompt, 40)} @ {md_text(now.provider, 40)})"
+            for _, now in diff.fixes
+        ]
+        out += ["", "</details>"]
+    return "\n".join(out) + "\n"
