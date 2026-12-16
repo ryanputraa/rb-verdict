@@ -9,3 +9,6 @@ build/
 *.jsonl
 !tests/data/*.jsonl
 .uji/
+.coverage
+htmlcov/
+.mypy_cache/
