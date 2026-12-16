@@ -25,7 +25,7 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy
-      - run: pytest --cov --cov-report=term --cov-fail-under=90
+      - run: pytest --cov --cov-report=term --cov-fail-under=92
 
   build:
     # Build the sdist and wheel, install the wheel into a clean virtualenv and run a suite with it.
