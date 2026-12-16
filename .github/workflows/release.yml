@@ -1,0 +1,41 @@
+name: release
+
+# Push a tag such as v0.1.0 to build the sdist and wheel and attach them to a GitHub release.
+# Nothing is published to PyPI.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: ruff check . && mypy && pytest
+      - run: python -m build
+      - name: Check the tag matches the package version
+        run: |
+          version="$(python -c 'import uji; print(uji.__version__)')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match version $version in src/uji/__init__.py" >&2
+            exit 1
+          fi
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[?" v "\\]?" { on = 1; next }
+            /^## / { on = 0 }
+            on
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "uji $version" > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "uji $version" --notes-file notes.md
