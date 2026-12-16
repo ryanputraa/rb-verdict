@@ -99,6 +99,7 @@ async def test_cache_and_openai_over_http(tmp_path):
     assert first.results[0].passed and not first.results[0].cached
     assert second.results[0].cached and second.results[0].output == "Toko opens at 9"
     assert cache.clear() == 1
+    cache.close()
 
 
 async def test_results_round_trip():
