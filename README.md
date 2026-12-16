@@ -294,6 +294,7 @@ also counts. A verdict uji can't read fails the check, and the reason shows the 
 # checks.py, next to uji.yaml
 import json
 
+
 def total_matches_items(answer, vars):
     data = json.loads(answer)
     return data["total"] == sum(i["qty"] * i["price"] for i in data["items"]), "total doesn't add up"
