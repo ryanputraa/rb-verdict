@@ -14,6 +14,7 @@ import json
 import re
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 from xml.etree import ElementTree as ET
 
 from .runner import CaseResult, RunResult
@@ -279,14 +280,19 @@ def html_report(run: RunResult) -> str:
     rows = []
     for r in run.results:
         status = r.status
-        checks = "".join(
-            f"<li class='{'ok' if c['passed'] else 'bad'}'><b>{_esc(c['type'])}</b> {_esc(c['reason'])}"
-            + (f" <span>({float(c['score']):.2f})</span>" if c.get("score") not in (0, 1, None) else "")
-            + "</li>"
-            for c in r.checks
-        )
+
+        def item(c: dict[str, Any]) -> str:
+            score = f" <span>({float(c['score']):.2f})</span>" if c.get("score") not in (0, 1, None) else ""
+            ok = "ok" if c["passed"] else "bad"
+            return f"<li class='{ok}'><b>{_esc(c['type'])}</b> {_esc(c['reason'])}{score}</li>"
+
+        failed = [c for c in r.checks if not c["passed"]]
+        shown = "".join(item(c) for c in failed)
         if r.error:
-            checks += f"<li class='bad'><b>error</b> {_esc(r.error)}</li>"
+            shown += f"<li class='bad'><b>error</b> {_esc(r.error)}</li>"
+        passed_note = ""
+        if r.checks and not failed and not r.error:
+            passed_note = f"<p class='meta'>{len(r.checks)} checks passed</p>"
         meta = []
         if r.latency_ms is not None:
             meta.append(f"{float(r.latency_ms):.0f} ms{' (cached)' if r.cached else ''}")
@@ -301,9 +307,11 @@ def html_report(run: RunResult) -> str:
             f"<td>{_esc(r.test)}</td><td>{_esc(r.prompt)}</td><td>{_esc(r.provider)}</td>"
             f"<td><details><summary>{summary}</summary>"
             f"<pre>{_esc(r.output)}</pre>"
+            + (f"<ul>{''.join(item(c) for c in r.checks)}</ul>" if r.checks else "")
             + (f"<p class='meta'>vars</p><pre>{_esc(vars_)}</pre>" if vars_ else "")
             + f"<p class='meta'>{' · '.join(meta)}</p></details>"
-            f"<ul>{checks}</ul></td></tr>"
+            + (f"<ul>{shown}</ul>" if shown else passed_note)
+            + "</td></tr>"
         )
     cards = []
     for pid, row in s["by_provider"].items():
