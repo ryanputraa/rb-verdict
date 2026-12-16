@@ -1,11 +1,16 @@
+import asyncio
 import json
+import sys
 from pathlib import Path
 
 import httpx
+import pytest
 
+from uji.assertions import Check
 from uji.cache import Cache
 from uji.config import parse
-from uji.runner import Runner, RunResult
+from uji.providers import Completion, Provider
+from uji.runner import Runner, RunResult, weighted_score
 
 CONFIG = {
     "description": "shop bot",
@@ -115,16 +120,6 @@ async def test_the_order_agent_example_passes():
     run = await Runner(load(Path(__file__).parent.parent / "examples" / "order-agent" / "uji.yaml")).run()
     assert run.ok, [(r.test, r.error, r.checks) for r in run.results if not r.passed]
     assert run.summary["total"] == 6
-
-
-import asyncio  # noqa: E402
-import sys  # noqa: E402
-
-import pytest  # noqa: E402
-
-from uji.assertions import Check  # noqa: E402
-from uji.providers import Completion, Provider  # noqa: E402
-from uji.runner import weighted_score  # noqa: E402
 
 
 def test_weighted_score():
@@ -380,3 +375,36 @@ async def test_the_support_bot_example_runs_against_its_stand_in_server(monkeypa
     assert not any(r.error for r in run.results)
     refund = next(r for r in run.results if r.test == "refund for an opened bag" and r.provider == "mini")
     assert [c["type"] for c in refund.checks if not c["passed"]] == ["icontains-any", "judge"]
+
+
+async def test_assertion_problems_mark_the_case_as_an_error(monkeypatch):
+    from uji import assertions
+
+    def boom(spec, text, ctx):
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(assertions.CHECKS, "ends-with", boom)
+    cfg = parse(
+        {
+            "providers": [
+                {"id": "bot", "type": "echo"},
+                # nothing listens on port 9, and no retries: the judge fails fast
+                {"id": "gone", "type": "openai", "model": "m", "base_url": "http://127.0.0.1:9", "retries": 0},
+            ],
+            "tests": [
+                {"name": "missing var", "vars": {"prompt": "hi"}, "assert": [{"contains": "{{ nope }}"}]},
+                {
+                    "name": "judge down",
+                    "vars": {"prompt": "hi"},
+                    "assert": [{"type": "judge", "value": "ok", "provider": "gone"}],
+                },
+                {"name": "crash", "vars": {"prompt": "hi"}, "assert": [{"ends-with": "hi"}]},
+            ],
+        },
+        Path("uji.yaml"),
+    )
+    results = {r.test: r for r in (await Runner(cfg, only_providers=["bot"]).run()).results}
+    assert results["missing var"].error.startswith("assertion contains:")
+    assert results["judge down"].error.startswith("judge: gone:")
+    assert results["crash"].error == "assertion ends-with: RuntimeError: boom"
+    assert not any(r.passed for r in results.values())

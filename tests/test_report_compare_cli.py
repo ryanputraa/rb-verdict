@@ -1,10 +1,14 @@
 import io
 import json
+import re
+import subprocess
+import sys
 import xml.etree.ElementTree as ET
 
 from uji import report
 from uji.cli import main
 from uji.compare import compare, render
+from uji.compare import markdown as compare_markdown
 from uji.runner import CaseResult, RunResult
 
 
@@ -124,13 +128,6 @@ def test_cli_init_and_errors(tmp_path):
     assert code == 1 and "no tests matched" in out
     (tmp_path / "junk.json").write_text("[]")
     assert cli("compare", str(tmp_path / "junk.json"), str(tmp_path / "junk.json"))[0] == 2
-
-
-import re  # noqa: E402
-import subprocess  # noqa: E402
-import sys  # noqa: E402
-
-from uji.compare import markdown as compare_markdown  # noqa: E402
 
 
 def test_junit_survives_control_characters_and_counts_skips():
@@ -280,3 +277,63 @@ def test_terminal_lists_every_failed_check():
     ]
     text = report.terminal(run(r), color=False)
     assert "icontains: missing x" in text and "judge: invents a deadline" in text and "informational" not in text
+
+
+def test_terminal_summary_counts_errors_and_skips_and_caps_long_failure_lists():
+    many = result("many", False)
+    many.checks = [{"type": f"c{i}", "passed": False, "score": 0.0, "weight": 1, "reason": "no"} for i in range(7)]
+    skipped = result("later", True)
+    skipped.skipped = True
+    errored = result("broken", False, error="HTTP 500")
+    text = report.terminal(run(many, skipped, errored), color=False)
+    assert "c4: no" in text and "c5: no" not in text and "and 2 more" in text
+    assert "HTTP 500" in text
+    assert text.splitlines()[-1] == "0 passed, 1 failed, 1 errors, 1 skipped in 1.5s"
+
+
+def test_first_problem_explains_a_score_under_the_threshold():
+    r = result("close", True)
+    r.passed, r.score = False, 0.6
+    assert report.first_problem(r) == "score 0.60 is under the threshold"
+    assert report.first_problem(result("fine", True)) == ""
+
+
+def test_html_shows_timing_tokens_vars_and_errors():
+    ok = result("ok", True)
+    ok.cached, ok.tokens_in, ok.tokens_out, ok.vars = True, 12, 34, {"question": "<hi>"}
+    broken = result("broken", False, error="HTTP 500 <oops>", output="")
+    page = report.html_report(run(ok, broken))
+    assert "120 ms (cached)" in page and "12 in / 34 out tokens" in page
+    assert "&lt;hi&gt;" in page and "1 checks passed" in page
+    assert "<b>error</b> HTTP 500 &lt;oops&gt;" in page and "<i>no answer</i>" in page
+    assert "errors" in report.markdown(run(ok, broken))
+
+
+def test_cli_rejects_bad_flags_and_reports_io_errors(tmp_path, monkeypatch):
+    config = tmp_path / "uji.yaml"
+    config.write_text(STARTER_LIKE)
+    code, _, err = cli("run", "-c", str(config), "--min-pass-rate", "2")
+    assert code == 2 and "--min-pass-rate should be from 0 to 1" in err
+    code, _, err = cli("run", "-c", str(config), "-j", "0")
+    assert code == 2 and "--concurrency should be at least 1" in err
+    (tmp_path / "file").write_text("")
+    code, _, err = cli("run", "-c", str(config), "--no-cache", "-o", str(tmp_path / "file" / "out.json"))
+    assert code == 2 and err.startswith("uji: ")
+
+    def interrupted(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("uji.cli.load", interrupted)
+    code, _, err = cli("run", "-c", str(config))
+    assert code == 130 and "interrupted" in err
+
+
+def test_cli_shows_progress_on_a_terminal(tmp_path, monkeypatch):
+    config = tmp_path / "uji.yaml"
+    config.write_text(STARTER_LIKE)
+    monkeypatch.setattr("uji.cli._isatty", lambda stream: True)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    code, out, err = cli("run", "-c", str(config), "--no-cache")
+    assert code == 1
+    assert "\r  1/2 " in err and "\r  2/2 " in err and err.endswith("\r")
+    assert "\x1b[" in out  # colour on a terminal
