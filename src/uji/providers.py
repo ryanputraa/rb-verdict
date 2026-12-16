@@ -66,11 +66,11 @@ class Provider:
     """Base class. ``id`` names it in results; ``fingerprint`` keys the cache."""
 
     #: Settings every provider takes.
-    COMMON: ClassVar[set[str]] = {"id", "type", "concurrency", "cache"}
+    COMMON: ClassVar[set[str]] = {"id", "type", "concurrency", "cache", "judge_only"}
     #: Settings this kind of provider takes, checked when the config loads.
     SETTINGS: ClassVar[set[str]] = COMMON
     #: Settings that don't change the answer, so they stay out of the cache key.
-    NOT_IN_KEY: ClassVar[set[str]] = {"id", "concurrency", "cache", "timeout", "retries", "api_key_env"}
+    NOT_IN_KEY: ClassVar[set[str]] = {"id", "concurrency", "cache", "judge_only", "timeout", "retries", "api_key_env"}
     #: Whether answers are cached unless the config says ``cache: false``.
     CACHE_BY_DEFAULT: ClassVar[bool] = True
 

@@ -74,9 +74,13 @@ def terminal(run: RunResult, *, color: bool = True, verbose: bool = False) -> st
                 extra.append(f"score {r.score:.2f}")
             line = f"  {paint(code, mark.ljust(5))} {where}" + (paint(DIM, f"  ({', '.join(extra)})") if extra else "")
             lines.append(line)
-            problem = first_problem(r)
-            if problem and mark != "pass":
+            problems = [f"{c['type']}: {c['reason']}" for c in r.checks if not c["passed"] and c.get("weight", 1)]
+            if r.error or not problems:
+                problems = [first_problem(r)] if mark != "pass" else []
+            for problem in problems[:5]:
                 lines.append(f"        {paint(YELLOW, _one_line(problem, 300))}")
+            if len(problems) > 5:
+                lines.append(f"        {paint(YELLOW, f'and {len(problems) - 5} more')}")
             if verbose or (mark == "FAIL" and r.output):
                 lines.append(paint(DIM, f"        answer: {_one_line(r.output, 160)}"))
     s = run.summary

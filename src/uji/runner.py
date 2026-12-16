@@ -166,6 +166,8 @@ class Runner:
                 for provider in self.config.providers:
                     if test.providers and provider["id"] not in test.providers:
                         continue
+                    if not test.providers and provider.get("judge_only"):  # it grades, it isn't tested
+                        continue
                     if self.only_providers and provider["id"] not in self.only_providers:
                         continue
                     cases.append((test, prompt, provider))

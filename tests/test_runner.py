@@ -338,3 +338,18 @@ def test_results_from_a_newer_version_still_load():
 def test_name_and_prompt_filters():
     runner = Runner(config(), name_filter=["HOURS", "only"], only_prompts=["short"])
     assert {(t.name, p.id) for t, p, _ in runner.plan()} == {("hours", "short"), ("only good", "short")}
+
+
+def test_judge_only_providers_are_left_out_of_the_matrix():
+    cfg = parse(
+        {
+            "providers": [{"id": "bot", "type": "echo"}, {"id": "grader", "type": "echo", "judge_only": True}],
+            "tests": [
+                {"name": "a", "vars": {"prompt": "x"}},
+                {"name": "b", "provider": "grader", "vars": {"prompt": "x"}},
+            ],
+        },
+        Path("uji.yaml"),
+    )
+    assert [(t.name, p["id"]) for t, _, p in Runner(cfg).plan()] == [("a", "bot"), ("b", "grader")]
+

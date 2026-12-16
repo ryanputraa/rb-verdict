@@ -303,8 +303,9 @@ def _providers(raw: Any, top: _Loc) -> list[dict[str, Any]]:
         _check_keys(p, TYPES[kind].SETTINGS, ploc, f"{kind} provider")
         if "concurrency" in p:
             _positive_int(p["concurrency"], ploc, "concurrency")
-        if "cache" in p and not isinstance(p["cache"], bool):
-            raise ploc.error(f"cache should be true or false, not {p['cache']!r}")
+        for flag in ("cache", "judge_only"):
+            if flag in p and not isinstance(p[flag], bool):
+                raise ploc.error(f"{flag} should be true or false, not {p[flag]!r}")
         if "timeout" in p:
             _number(p["timeout"], ploc, "timeout", 0.001)
         p = dict(p)

@@ -269,3 +269,14 @@ def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_open
 def test_python_dash_m():
     out = subprocess.run([sys.executable, "-m", "uji", "--version"], capture_output=True, text=True, check=True)
     assert out.stdout.startswith("uji ")
+
+
+def test_terminal_lists_every_failed_check():
+    r = result("a", False)
+    r.checks = [
+        {"type": "icontains", "passed": False, "score": 0.0, "weight": 1, "reason": "missing x"},
+        {"type": "judge", "passed": False, "score": 0.2, "weight": 2, "reason": "invents a deadline"},
+        {"type": "regex", "passed": False, "score": 0.0, "weight": 0, "reason": "informational"},
+    ]
+    text = report.terminal(run(r), color=False)
+    assert "icontains: missing x" in text and "judge: invents a deadline" in text and "informational" not in text
