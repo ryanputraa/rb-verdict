@@ -119,6 +119,37 @@ def check_schema(schema: Any, path: str = "#") -> None:
             check_schema(sub, f"{path}/{key}")
         elif key == "enum" and not isinstance(sub, list):
             raise SchemaError(f"{path}/enum: should be a list")
+        elif key == "required" and not _strings(sub):
+            raise SchemaError(f"{path}/required: should be a list of property names")
+        elif key == "dependentRequired" and not (
+            isinstance(sub, dict) and all(_strings(names) for names in sub.values())
+        ):
+            raise SchemaError(f"{path}/dependentRequired: should map property names to lists of names")
+        elif key in _COUNTS and not (isinstance(sub, int) and not isinstance(sub, bool) and sub >= 0):
+            raise SchemaError(f"{path}/{key}: should be a whole number, 0 or more, not {sub!r}")
+        elif key in _BOUNDS and not (_is_number(sub) or (key.startswith("exclusive") and isinstance(sub, bool))):
+            raise SchemaError(f"{path}/{key}: should be a number, not {sub!r}")
+        elif key == "multipleOf" and not (_is_number(sub) and sub > 0):
+            raise SchemaError(f"{path}/multipleOf: should be a number above 0, not {sub!r}")
+        elif key == "uniqueItems" and not isinstance(sub, bool):
+            raise SchemaError(f"{path}/uniqueItems: should be true or false, not {sub!r}")
+
+
+_BOUNDS = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}  # draft-04 allows a boolean exclusive*
+_COUNTS = {
+    "minLength",
+    "maxLength",
+    "minItems",
+    "maxItems",
+    "minProperties",
+    "maxProperties",
+    "minContains",
+    "maxContains",
+}
+
+
+def _strings(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
 
 
 def _regex(pattern: Any, path: str) -> re.Pattern[str]:

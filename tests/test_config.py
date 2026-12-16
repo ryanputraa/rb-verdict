@@ -178,6 +178,10 @@ def test_yaml_anchors_and_merge_keys_still_work(tmp_path):
             "unsupported keyword",
         ),
         (BASE + "tests:\n  - name: a\n    assert: [{json-schema: {$ref: 'other.json'}}]\n", "within the schema"),
+        (
+            BASE + "tests:\n  - name: a\n    assert: [{json-schema: {type: object, required: total}}]\n",
+            "#/required: should be a list of property names",
+        ),
         (BASE + "tests:\n  - name: a\n    assert: ['python: checks.py:nope']\n", "checks.py not found"),
         (
             BASE + "tests:\n  - name: a\n    assert: [{type: judge, value: x, provider: nope}]\n",

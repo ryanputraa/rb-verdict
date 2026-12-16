@@ -67,6 +67,9 @@ async def test_json_schema():
     assert (await check({"type": "json-schema", "value": schema}, '{"total": 5}')).passed
     bad = await check({"type": "json-schema", "value": schema}, '{"total": "5"}')
     assert not bad.passed and bad.reason == "$.total: expected integer, got string"
+    # A schema built from vars at run time is checked then, not read letter by letter.
+    with pytest.raises(AssertionConfigError, match="should be a list of property names"):
+        await check({"type": "json-schema", "value": {"required": "total"}}, '{"total": 5}')
 
 
 async def test_latency():

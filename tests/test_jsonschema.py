@@ -1,4 +1,8 @@
-from uji.jsonschema import validate
+import re
+
+import pytest
+
+from uji.jsonschema import SchemaError, check_schema, validate
 
 SCHEMA = {
     "type": "object",
@@ -33,11 +37,6 @@ def test_types():
     assert validate(3, {"not": {"type": "integer"}}) != []
     assert validate({}, {"required": ["a"]}) == ["$: missing 'a'"]
     assert validate("ab", {"pattern": "^a"}) == []
-
-
-import pytest  # noqa: E402
-
-from uji.jsonschema import SchemaError, check_schema  # noqa: E402
 
 
 def test_integers_and_strict_equality():
@@ -140,3 +139,59 @@ def test_check_schema_rejects_what_it_would_misread():
     ]:
         with pytest.raises(SchemaError, match=message):
             check_schema(bad)
+
+
+@pytest.mark.parametrize(
+    ("bad", "message"),
+    [
+        ({"required": "total"}, "#/required: should be a list of property names"),
+        ({"required": [1]}, "list of property names"),
+        ({"dependentRequired": {"a": "b"}}, "dependentRequired"),
+        ({"minLength": "3"}, "#/minLength: should be a whole number"),
+        ({"maxItems": -1}, "maxItems: should be a whole number"),
+        ({"minProperties": True}, "whole number"),
+        ({"maxContains": 1.5}, "whole number"),
+        ({"minimum": "0"}, "#/minimum: should be a number"),
+        ({"exclusiveMaximum": "9"}, "exclusiveMaximum: should be a number"),
+        ({"multipleOf": 0}, "multipleOf: should be a number above 0"),
+        ({"uniqueItems": "yes"}, "uniqueItems: should be true or false"),
+        ({"properties": {"a": {"minLength": "2"}}}, "#/properties/a/minLength"),
+        ({"items": [{"type": "nope"}]}, "unknown type"),
+        ({"patternProperties": {"(": {}}}, "bad pattern"),
+        ({"properties": []}, "should be a mapping"),
+        ({"enum": "a"}, "should be a list"),
+    ],
+)
+def test_check_schema_rejects_keyword_values_of_the_wrong_type(bad, message):
+    # `required: total` used to be read letter by letter, and `minLength: "3"` crashed mid-run.
+    with pytest.raises(SchemaError, match=re.escape(message) if "/" in message else message):
+        check_schema(bad)
+
+
+def test_check_schema_accepts_draft_04_flags_and_both_tuple_forms():
+    check_schema({"minimum": 0, "exclusiveMinimum": True, "maximum": 1.5, "exclusiveMaximum": 2})
+    check_schema({"items": [{"type": "string"}], "additionalItems": False, "uniqueItems": True})
+    check_schema({"prefixItems": [True], "items": False, "minContains": 0, "contains": {}})
+
+
+def test_validator_edge_cases():
+    with pytest.raises(SchemaError, match="can't resolve"):
+        validate(1, {"$ref": "#/$defs/missing"})
+    with pytest.raises(SchemaError, match="within the schema"):
+        validate(1, {"$ref": "other.json#/a"})
+    with pytest.raises(SchemaError, match="loops"):
+        validate(1, {"$defs": {"a": {"$ref": "#/$defs/a"}}, "$ref": "#/$defs/a"})
+    listed = {"$defs": {"list": [{"type": "string"}]}, "$ref": "#/$defs/list/0"}
+    assert validate(1, listed) == ["$: expected string, got integer"]
+    escaped = {"$defs": {"a/b": {"const": 1}}, "$ref": "#/$defs/a~1b"}
+    assert validate(2, escaped) == ["$: expected 1, got 2"]
+    assert validate("x", False) == ["$: no value is allowed here"]
+    assert validate({"bad key": 1}, {"additionalProperties": {"type": "string"}}) == [
+        "$['bad key']: expected string, got integer"
+    ]
+    assert validate({"a": 1}, {"propertyNames": {"maxLength": 0}}) == ["$: property name 'a' is not allowed"]
+    assert validate([1, 1.0], {"uniqueItems": True}) == ["$[1]: repeats an earlier item"]
+    assert validate(1e308, {"multipleOf": 1e-308}) == ["$: not a multiple of 1e-308"]
+    assert validate(5, {"exclusiveMinimum": 5}) == ["$: not above 5"]
+    assert validate(5, {"maximum": 5, "exclusiveMaximum": True}) == ["$: not below 5"]
+    assert validate("x" * 100, {"const": "y" * 100})[0].endswith("…")

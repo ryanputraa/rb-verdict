@@ -323,6 +323,7 @@ def _json_schema(spec: dict[str, Any], text: str, ctx: Context) -> Check:
     except ValueError as e:
         return Check("json-schema", False, 0.0, str(e))
     try:
+        jsonschema.check_schema(schema)
         problems = jsonschema.validate(data, schema)
     except jsonschema.SchemaError as e:
         raise AssertionConfigError(f"json-schema: {e}") from e
