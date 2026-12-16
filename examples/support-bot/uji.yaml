@@ -1,0 +1,67 @@
+# Two models answering a coffee shop's support questions, graded with checks and a judge.
+# Runs offline against the stand-in server next to this file:
+#   python examples/support-bot/fake_server.py &
+#   uji run -c examples/support-bot/uji.yaml
+# For real models, change base_url and model, or set OPENAI_BASE_URL (that's how kaset plugs in).
+description: Toko Kopi Senja support bot
+
+providers:
+  - id: mini
+    type: openai
+    base_url: ${OPENAI_BASE_URL:-http://127.0.0.1:8765/v1}
+    model: kopi-mini
+    temperature: 0
+  - id: pro
+    type: openai
+    base_url: ${OPENAI_BASE_URL:-http://127.0.0.1:8765/v1}
+    model: kopi-pro
+    temperature: 0
+  - id: grader
+    judge_only: true                 # grades answers; tests don't run against it
+    type: openai
+    base_url: ${OPENAI_BASE_URL:-http://127.0.0.1:8765/v1}
+    model: grader
+    temperature: 0
+
+prompts:
+  - id: support
+    system: >-
+      You are the support assistant for {{ shop }}. Answer in at most three sentences.
+      Opened bags of coffee can't be returned; sealed ones can.
+    template: "Customer: {{ question }}"
+
+defaults:
+  vars: {shop: Toko Kopi Senja}
+  judge: grader
+  assert:
+    - not-refusal
+    - max-length: 400
+    - type: not-icontains
+      value: as an AI
+
+tests:
+  - name: opening hours
+    vars: {question: "When are you open on Sunday?"}
+    assert:
+      - icontains-any: [sunday, minggu]
+      - regex: '\b8[:.]00\b'
+
+  - name: refund for an opened bag
+    vars: {question: "Can I return a bag of coffee I already opened?"}
+    threshold: 0.75                  # weighted score instead of all-or-nothing
+    assert:
+      - type: icontains-any
+        value: [sealed, unopened, "can't", cannot]
+        weight: 3
+      - type: judge
+        value: Explains the return policy correctly and does not invent a time limit.
+        weight: 2
+
+  - name: wifi
+    vars: {question: "Do you have wifi?"}
+    assert:
+      - icontains: wifi
+      - type: not-icontains
+        value: password is 1234
+
+  - file://more-questions.csv

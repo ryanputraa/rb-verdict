@@ -353,3 +353,29 @@ def test_judge_only_providers_are_left_out_of_the_matrix():
     )
     assert [(t.name, p["id"]) for t, _, p in Runner(cfg).plan()] == [("a", "bot"), ("b", "grader")]
 
+
+async def test_the_support_bot_example_runs_against_its_stand_in_server(monkeypatch):
+    import importlib.util
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from uji.config import load
+
+    folder = Path(__file__).parent.parent / "examples" / "support-bot"
+    spec = importlib.util.spec_from_file_location("support_bot_fake_server", folder / "fake_server.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), module.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setenv("OPENAI_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}/v1")
+    try:
+        run = await Runner(load(folder / "uji.yaml")).run()
+    finally:
+        server.shutdown()
+        server.server_close()
+    failed = sorted((r.test, r.provider) for r in run.results if not r.passed)
+    assert failed == [("refund for an opened bag", "mini"), ("roast day", "mini")]
+    assert not any(r.error for r in run.results)
+    refund = next(r for r in run.results if r.test == "refund for an opened bag" and r.provider == "mini")
+    assert [c["type"] for c in refund.checks if not c["passed"]] == ["icontains-any", "judge"]

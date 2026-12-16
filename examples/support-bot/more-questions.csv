@@ -1,0 +1,3 @@
+__name,question,__expected,__assert
+bean origin,Where do your beans come from?,gayo,"max-length:300 | regex:\b(arabica|robusta)\b"
+roast day,Which day do you roast?,monday,not-refusal
