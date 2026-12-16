@@ -444,16 +444,14 @@ Reply with JSON only, and nothing else: {{"pass": true or false, "score": a numb
 "reason": "one sentence"}}"""
 
 
+_JUDGE_SLOT = re.compile(r"\{(question|answer|rubric)\}|\{\{|\}\}")
+
+
 def judge_prompt(rubric: str, answer: str, question: str = "") -> str:
     q = f"\nThe answer replies to this prompt:\n<prompt>\n{question}\n</prompt>\n" if question else ""
-    # str.replace rather than format, so braces in the answer or rubric need no escaping
-    return (
-        JUDGE_PROMPT.replace("{{", "{")
-        .replace("}}", "}")
-        .replace("{question}", q, 1)
-        .replace("{answer}", answer, 1)
-        .replace("{rubric}", rubric, 1)
-    )
+    slots = {"question": q, "answer": answer, "rubric": rubric}
+    # One pass, so text inside the answer or question that looks like a slot stays as written.
+    return _JUDGE_SLOT.sub(lambda m: slots[m.group(1)] if m.group(1) else m.group(0)[0], JUDGE_PROMPT)
 
 
 async def _judge(spec: dict[str, Any], text: str, ctx: Context) -> Check:

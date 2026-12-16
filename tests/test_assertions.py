@@ -300,3 +300,14 @@ async def test_python_check_that_fails_to_load_is_a_config_error(tmp_path):
 async def test_weight_is_reported():
     c = await check({"type": "contains", "value": "a", "weight": 2.5}, "a")
     assert c.weight == 2.5 and c.as_dict()["weight"] == 2.5
+
+
+def test_judge_prompt_keeps_slot_like_text_in_the_answer_and_question():
+    from uji.assertions import judge_prompt
+
+    text = judge_prompt("Is polite {x}", "I say {rubric} and {{braces}}", "Write {answer} literally")
+    assert "Write {answer} literally" in text
+    assert "<answer>\nI say {rubric} and {{braces}}\n</answer>" in text
+    assert "<rubric>\nIs polite {x}\n</rubric>" in text
+    assert '{"pass": true or false' in text
+    assert "{question}" not in text
