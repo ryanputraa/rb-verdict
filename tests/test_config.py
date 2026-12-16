@@ -191,6 +191,10 @@ def test_yaml_anchors_and_merge_keys_still_work(tmp_path):
             BASE + "tests:\n  - name: a\n    assert: [{type: contains, value: x, provider: echo}]\n",
             "only applies to judge",
         ),
+        (
+            BASE + "tests:\n  - name: a\n    assert: [{not-similar: x, threshold: 0.5}]\n",
+            "with options, write it as type: not-similar and value: ...",
+        ),
         (BASE + "tests:\n  - name: a\n    skip: yes\n", "skip should be true or false"),
         (BASE + "tests:\n  - name: a\n    vars: [1, 2]\n", "vars should be a mapping"),
         (BASE + "tests: [hello]\n", "expected a test"),

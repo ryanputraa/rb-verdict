@@ -366,7 +366,7 @@ def _read(path: Path, loc: _Loc) -> str:
 
 
 def _asserts(raw: Any, loc: _Loc, base: Path, providers: set[str]) -> list[dict[str, Any]]:
-    from .assertions import SPEC_KEYS, AssertionConfigError, validate_spec
+    from .assertions import CHECKS, SPEC_KEYS, AssertionConfigError, validate_spec
 
     if raw is None:
         return []
@@ -382,6 +382,11 @@ def _asserts(raw: Any, loc: _Loc, base: Path, providers: set[str]) -> list[dict[
             # shorthand: {icontains: refund}
             ((kind, value),) = a.items()
             a = {"type": str(kind), "value": value}
+        if isinstance(a, dict) and "type" not in a:
+            named = [str(k) for k in a if str(k) not in SPEC_KEYS]
+            if len(named) == 1 and named[0].removeprefix("not-") in CHECKS:
+                # {judge: rubric, provider: grader}: the shorthand only works on its own
+                raise aloc.error(f"with options, write it as type: {named[0]} and value: ...")
         if not isinstance(a, dict) or not a.get("type"):
             raise aloc.error("every assertion needs a type")
         a = dict(a)
