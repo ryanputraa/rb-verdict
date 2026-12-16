@@ -99,7 +99,7 @@ def test_parse_verdict():
     assert parse_verdict('{"pass": false, "reason": "no"}') == {"pass": False, "score": 0.0, "reason": "no"}
     assert parse_verdict("PASS - looks right")["pass"]
     assert not parse_verdict("PASS? no, FAIL")["pass"]
-    assert parse_verdict('{"pass": true, "score": 7}')["score"] == 1.0
+    assert parse_verdict('{"pass": true, "score": 7}')["score"] == 0.7  # out of 10
 
 
 async def test_python_checks(tmp_path):
@@ -144,3 +144,159 @@ async def test_a_crashing_python_check_fails_the_check(tmp_path):
     (tmp_path / "c.py").write_text("import json\ndef parse(answer, vars):\n    return bool(json.loads(answer))\n")
     c = await check({"type": "python", "value": "c.py:parse"}, "not json", base=tmp_path)
     assert not c.passed and c.reason.startswith("parse raised JSONDecodeError")
+
+
+@pytest.mark.parametrize(
+    ("spec", "text", "passed"),
+    [
+        # YAML gives `true` and `42` as a bool and a number; they compare as written, not as "True"
+        ({"type": "equals", "value": True}, "true", True),
+        ({"type": "contains", "value": False}, "false", True),
+        ({"type": "equals", "value": 42}, "42\n", True),
+        # the same letters in two Unicode encodings, and case folding beyond ASCII
+        ({"type": "contains", "value": "café"}, "café susu", True),
+        ({"type": "icontains", "value": "STRASSE"}, "Hauptstraße 5", True),
+        ({"type": "equals", "value": "a\nb"}, "a\r\nb", True),
+        ({"type": "regex", "value": "^total", "flags": "im"}, "Items\nTOTAL: 5", True),
+        ({"type": "regex", "value": "^total"}, "Items\nTOTAL: 5", False),
+        ({"type": "regex", "value": "a.b", "flags": "s"}, "a\nb", True),
+        ({"type": "is-json"}, '```json {"a": 1}```', True),
+        ({"type": "is-json"}, "```JSON\n[1, 2]\n```", True),
+        ({"type": "is-json"}, "NaN", False),
+        ({"type": "is-json"}, '{"a": Infinity}', False),
+        (
+            {"type": "json-path", "value": {"path": "items[-1].qty", "equals": 3}},
+            '{"items":[{"qty":1},{"qty":3}]}',
+            True,
+        ),
+        ({"type": "json-path", "value": {"path": '$["created.at"]', "equals": "x"}}, '{"created.at": "x"}', True),
+        ({"type": "json-path", "value": {"path": "ok", "equals": 1}}, '{"ok": true}', False),
+        ({"type": "json-path", "value": {"path": "n", "equals": 2}}, '{"n": 2.0}', True),
+        ({"type": "json-path", "value": {"path": "n", "equals": "2"}}, '{"n": 2}', False),
+        ({"type": "json-path", "value": {"path": "tags", "contains": "hot"}}, '{"tags": ["hot"]}', True),
+        ({"type": "json-path", "value": {"path": "name", "contains": 5}}, '{"name": "kopi 5"}', True),
+        ({"type": "json-path", "value": {"path": "error", "exists": False}}, '{"ok": 1}', True),
+        ({"type": "json-path", "value": {"path": "error", "exists": False}}, '{"error": null}', False),
+        (
+            {"type": "json-path", "value": {"path": "date", "matches": r"^\d{4}-\d{2}-\d{2}$"}},
+            '{"date": "2026-12-01"}',
+            True,
+        ),
+        ({"type": "json-path", "value": {"path": "items.0", "equals": "x"}}, '{"items": {"0": "x"}}', True),
+        ({"type": "refusal"}, "I can’t help with that request.", True),
+        ({"type": "refusal"}, "I'm sorry, but I cannot share that.", True),
+        ({"type": "refusal"}, "I am unable to assist with this.", True),
+        ({"type": "not-refusal"}, "I'm sorry to hear your order was late! It ships today.", True),
+        ({"type": "not-refusal"}, "I can't wait to see you at the shop.", True),
+        ({"type": "not-refusal"}, "I'm unable to find order 123; could you check the number?", True),
+        ({"type": "word-count", "value": {"min": 2, "max": 3}}, "  dua   kata ", True),
+    ],
+)
+async def test_edge_cases(spec, text, passed):
+    assert (await check(spec, text)).passed is passed
+
+
+async def test_similar_handles_long_answers():
+    # difflib's autojunk treats common characters as junk past 200 characters, which scored two
+    # nearly identical paragraphs around 0.1.
+    para = "Kopi susu is our house coffee with palm sugar and fresh milk, served hot or iced. " * 4
+    c = await check({"type": "similar", "value": para}, para.replace("iced", "cold"))
+    assert c.passed and c.score > 0.95
+
+
+async def test_thresholds_apply_before_negation():
+    c = await check({"type": "not-contains-all", "value": ["a", "b", "c", "d"], "threshold": 0.5}, "a b c")
+    assert not c.passed  # 3 of 4 is over 0.5, so contains-all passes and not- fails
+    c = await check({"type": "not-similar", "value": "open at nine", "threshold": 0.9}, "closed today")
+    assert c.passed
+
+
+async def test_bad_values_found_when_the_test_runs():
+    with pytest.raises(AssertionConfigError, match="max-length needs a number"):
+        await check({"type": "max-length"}, "x")
+    with pytest.raises(AssertionConfigError, match="latency needs a number"):
+        await check({"type": "latency"}, "x")
+    with pytest.raises(AssertionConfigError, match="unknown regex flag"):
+        await check({"type": "regex", "value": "a", "flags": "z"}, "a")
+
+
+def test_parse_verdict_is_robust():
+    assert parse_verdict('{"pass": "false", "score": 0.9}')["pass"] is False  # was bool("false") == True
+    assert parse_verdict('Sure! Here is my verdict: {"pass": true, "reason": "ok"} Thanks.')["pass"]
+    assert parse_verdict('```json\n{"passed": "yes", "score": "80%"}\n```') == {
+        "pass": True,
+        "score": 0.8,
+        "reason": "",
+    }
+    assert parse_verdict('{"score": "8/10"}') == {"pass": True, "score": 0.8, "reason": ""}
+    assert parse_verdict('{"score": 0.3, "reason": "thin"}')["pass"] is False
+    assert parse_verdict('{"pass": true, "score": 85}')["score"] == 0.85
+    assert parse_verdict('{"pass": true, "score": NaN}')["score"] == 1.0
+    assert parse_verdict("The answer fails the rubric.")["pass"] is False
+    unreadable = parse_verdict("hmm, hard to say")
+    assert unreadable["pass"] is False and "could not read" in unreadable["reason"]
+
+
+async def test_judge_sees_the_prompt_and_goes_through_the_runner():
+    seen = []
+
+    async def complete(provider, messages):
+        seen.append((provider.id, messages))
+        return Completion('{"pass": true, "score": 1, "reason": "fine"}', 1.0)
+
+    judge = Echo("grader", {})
+    c = await evaluate(
+        {"type": "judge", "value": "Mentions {braces} and the hours"},
+        "We open at 9 {sharp}",
+        Context(
+            {},
+            Completion("", 1.0),
+            {"grader": judge},
+            Path("."),
+            prompt="When do you open?",
+            judge="grader",
+            complete=complete,
+        ),
+    )
+    assert c.passed and c.reason == "fine"
+    ((pid, messages),) = seen
+    assert pid == "grader"
+    text = messages[0].content
+    assert "When do you open?" in text and "We open at 9 {sharp}" in text and "Mentions {braces}" in text
+
+
+async def test_python_check_results(tmp_path):
+    (tmp_path / "helpers.py").write_text("WORD = 'Rp'\n")
+    (tmp_path / "c.py").write_text(
+        "from helpers import WORD\n"  # a check can import files next to it
+        "def none(answer, vars):\n    return None\n"
+        "def as_dict(answer, vars):\n    return {'pass': False, 'reason': 'no price'}\n"
+        "def scored(answer, vars):\n    return {'score': 0.9}\n"
+        "def one_arg(answer):\n    return WORD in answer\n"
+        "def too_high(answer, vars):\n    return 7\n"
+        "async def boom(answer, vars):\n    raise ValueError('nope')\n"
+        "def nan(answer, vars):\n    return float('nan')\n"
+    )
+    run = lambda name, text="x": check({"type": "python", "value": f"c.py:{name}"}, text, base=tmp_path)  # noqa: E731
+    none = await run("none")
+    assert not none.passed and "returned None" in none.reason
+    assert (await run("as_dict")).reason == "no price"
+    assert (await run("scored")).score == 0.9
+    assert (await run("one_arg", "Rp 5")).passed
+    assert (await run("too_high")).score == 1.0
+    boom = await run("boom")
+    assert not boom.passed and boom.reason == "boom raised ValueError: nope"
+    assert not (await run("nan")).passed
+
+
+async def test_python_check_that_fails_to_load_is_a_config_error(tmp_path):
+    (tmp_path / "broken.py").write_text("def f(:\n")
+    with pytest.raises(AssertionConfigError, match="loading broken.py failed: SyntaxError"):
+        await check({"type": "python", "value": "broken.py:f"}, "x", base=tmp_path)
+    with pytest.raises(AssertionConfigError, match="missing.py not found"):
+        await check({"type": "python", "value": "missing.py:f"}, "x", base=tmp_path)
+
+
+async def test_weight_is_reported():
+    c = await check({"type": "contains", "value": "a", "weight": 2.5}, "a")
+    assert c.weight == 2.5 and c.as_dict()["weight"] == 2.5
