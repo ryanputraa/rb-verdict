@@ -114,3 +114,227 @@ async def test_the_order_agent_example_passes():
     run = await Runner(load(Path(__file__).parent.parent / "examples" / "order-agent" / "uji.yaml")).run()
     assert run.ok, [(r.test, r.error, r.checks) for r in run.results if not r.passed]
     assert run.summary["total"] == 6
+
+
+import asyncio  # noqa: E402
+import sys  # noqa: E402
+
+import pytest  # noqa: E402
+
+from uji.assertions import Check  # noqa: E402
+from uji.providers import Completion, Provider  # noqa: E402
+from uji.runner import weighted_score  # noqa: E402
+
+
+def test_weighted_score():
+    assert weighted_score([]) == 1.0
+    checks = [Check("a", True, 1.0, "", 3), Check("b", False, 0.0, "", 1), Check("c", False, 0.0, "", 0)]
+    assert weighted_score(checks) == 0.75  # weight 0 doesn't count
+    assert weighted_score([Check("a", True, 1.0, "", 0), Check("b", False, 0.0, "", 0)]) == 0.5
+
+
+async def test_weight_zero_is_informational_and_exact_thresholds_pass():
+    cfg = config(
+        defaults={"vars": {"shop": "Toko"}},
+        tests=[
+            {
+                "name": "info",
+                "provider": "good",
+                "prompt": "long",
+                "vars": {"q": "Sunday"},
+                "assert": [
+                    {"type": "icontains", "value": "Toko"},
+                    {"type": "icontains", "value": "Monday", "weight": 0},
+                ],
+            },
+            {
+                "name": "one of three",
+                "provider": "good",
+                "prompt": "long",
+                "vars": {"q": "Sunday"},
+                "threshold": 1 / 3,
+                "assert": ["icontains: toko", "icontains: monday", "icontains: tuesday"],
+            },
+        ],
+    )
+    info, one = (await Runner(cfg).run()).results
+    assert info.passed and info.checks[1]["passed"] is False
+    assert one.score == 0.3333 and one.passed  # compared before rounding; 0.3333 < 1/3 used to fail it
+
+
+class Slow(Provider):
+    """Records how many requests are in flight at once."""
+
+    def __init__(self, id, config, delay=0.05, reply="ok"):
+        super().__init__(id, config)
+        self.delay, self.reply, self.active, self.peak, self.calls = delay, reply, 0, 0, 0
+
+    async def complete(self, messages):
+        self.calls += 1
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        await asyncio.sleep(self.delay)
+        self.active -= 1
+        return Completion(self.reply, self.delay * 1000)
+
+
+def fake_providers(monkeypatch, made):
+    def make(cfg, transport=None, base_dir=None):
+        p = made[cfg["id"]]
+        p.config = cfg
+        return p
+
+    monkeypatch.setattr("uji.runner.make_provider", make)
+
+
+async def test_concurrency_limits_per_provider_without_holding_up_others(monkeypatch):
+    slow, fast = Slow("slow", {}, delay=0.1), Slow("fast", {}, delay=0.001)
+    fake_providers(monkeypatch, {"slow": slow, "fast": fast})
+    cfg = parse(
+        {
+            "providers": [{"id": "slow", "type": "echo", "concurrency": 1}, {"id": "fast", "type": "echo"}],
+            "concurrency": 3,
+            "tests": [{"name": f"t{i}", "vars": {"prompt": str(i)}} for i in range(6)],
+        },
+        Path("uji.yaml"),
+    )
+    order = []
+    await Runner(cfg, on_result=lambda r: order.append(r.provider)).run()
+    assert slow.peak == 1 and fast.peak <= 3
+    # with the old order of semaphores, queued slow cases held the run's slots and fast ones waited
+    assert order[:6].count("fast") == 6
+
+
+async def test_a_judge_that_is_also_under_test_does_not_deadlock():
+    cfg = parse(
+        {
+            "providers": [{"id": "bot", "type": "echo", "concurrency": 1, "reply": '{"pass": true, "score": 1}'}],
+            "defaults": {"judge": "bot"},
+            "tests": [{"name": f"t{i}", "vars": {"prompt": "x"}, "assert": [{"judge": "is JSON"}]} for i in range(3)],
+        },
+        Path("uji.yaml"),
+    )
+    run = await asyncio.wait_for(Runner(cfg).run(), 5)
+    assert run.ok
+
+
+async def test_judge_answers_are_cached_and_identical_requests_shared(tmp_path, fake_openai):
+    def reply(body):
+        text = body["messages"][-1]["content"]
+        return '{"pass": true, "score": 0.9, "reason": "good"}' if "<rubric>" in text else "Open at 9"
+
+    fake_openai.reply = reply
+    cfg = parse(
+        {
+            "providers": [{"id": "api", "type": "openai", "model": "m", "base_url": fake_openai.base_url}],
+            "defaults": {"judge": "api"},
+            "tests": [
+                {"name": "a", "vars": {"prompt": "When?"}, "assert": [{"judge": "gives a time"}]},
+                {"name": "b", "vars": {"prompt": "When?"}, "assert": [{"judge": "gives a time"}]},
+            ],
+        },
+        tmp_path / "uji.yaml",
+    )
+    with Cache(tmp_path / "c.db") as cache:
+        first = await Runner(cfg, cache=cache).run()
+        assert first.ok and [r.score for r in first.results] == [0.9, 0.9]
+        assert len(fake_openai.requests) == 2  # one answer and one grading, each shared by both tests
+        judged = fake_openai.requests[1]["messages"][0]["content"]
+        assert "When?" in judged and "Open at 9" in judged
+        second = await Runner(cfg, cache=cache).run()
+    assert second.ok and len(fake_openai.requests) == 2
+
+
+async def test_command_answers_are_not_cached_unless_asked(tmp_path):
+    counter = tmp_path / "calls"
+    agent = tmp_path / "agent.py"
+    agent.write_text(
+        f"p = {str(counter)!r}\nimport os\nn = int(open(p).read()) + 1 if os.path.exists(p) else 1\n"
+        "open(p, 'w').write(str(n))\nprint('answer', n)\n"
+    )
+    raw = {
+        "providers": [{"id": "agent", "type": "command", "command": [sys.executable, str(agent)]}],
+        "tests": [{"name": "a", "vars": {"prompt": "x"}}],
+    }
+    with Cache(tmp_path / "c.db") as cache:
+        for _ in range(2):
+            await Runner(parse(raw, tmp_path / "uji.yaml"), cache=cache).run()
+        assert counter.read_text() == "2"  # the agent's code may have changed: ask it again
+        raw["providers"][0]["cache"] = True
+        outputs = [(await Runner(parse(raw, tmp_path / "uji.yaml"), cache=cache).run()).results[0] for _ in range(2)]
+    assert counter.read_text() == "3" and outputs[1].cached and outputs[1].output == "answer 3"
+
+
+async def test_one_broken_case_does_not_stop_the_run():
+    cfg = parse(
+        {
+            "providers": [
+                {"id": "bad", "type": "echo", "reply": "{{ nope }}"},  # raises TemplateError, not ProviderError
+                {"id": "good", "type": "echo"},
+            ],
+            "tests": [{"name": "a", "vars": {"prompt": "hi"}, "assert": ["contains: hi"]}],
+        },
+        Path("uji.yaml"),
+    )
+    bad, good = (await Runner(cfg).run()).results
+    assert bad.error and "TemplateError" in bad.error and good.passed
+
+
+async def test_only_the_providers_in_use_are_set_up(monkeypatch):
+    monkeypatch.delenv("UNSET_FOR_TEST", raising=False)
+    cfg = parse(
+        {
+            "providers": [
+                {"id": "remote", "type": "openai", "model": "${UNSET_FOR_TEST}"},
+                {"id": "local", "type": "echo"},
+            ],
+            "tests": [{"name": "a", "vars": {"prompt": "x"}}],
+        },
+        Path("uji.yaml"),
+    )
+    run = await Runner(cfg, only_providers=["local"]).run()
+    assert run.ok and [r.provider for r in run.results] == ["local"]
+
+
+async def test_python_checks_see_only_the_test_vars(tmp_path):
+    (tmp_path / "c.py").write_text("def keys(answer, vars):\n    return sorted(vars) == ['q'], repr(sorted(vars))\n")
+    cfg = parse(
+        {
+            "providers": ["echo"],
+            "tests": [{"name": "a", "vars": {"q": "x"}, "prompts": None, "assert": ["python: c.py:keys"]}],
+            "prompts": ["{{ q }}"],
+        },
+        tmp_path / "uji.yaml",
+    )
+    (result,) = (await Runner(cfg).run()).results
+    assert result.passed, result.checks
+
+
+async def test_assertions_can_use_the_output_and_typed_vars():
+    cfg = parse(
+        {
+            "providers": [{"id": "bot", "type": "echo", "reply": '{"qty": 2}'}],
+            "tests": [
+                {
+                    "name": "a",
+                    "vars": {"prompt": "x", "qty": 2},
+                    "assert": [{"json-path": {"path": "qty", "equals": "{{ qty }}"}}, "contains: {{ output }}"],
+                }
+            ],
+        },
+        Path("uji.yaml"),
+    )
+    (result,) = (await Runner(cfg).run()).results
+    assert result.passed, result.checks
+
+
+def test_results_from_a_newer_version_still_load():
+    data = {"results": [{"test": "a", "prompt": "p", "provider": "x", "vars": {}, "passed": True, "new_field": 1}]}
+    assert RunResult.from_dict(data).results[0].passed
+    with pytest.raises(ValueError):
+        RunResult.from_dict({"results": "nope"})
+
+
+def test_name_and_prompt_filters():
+    runner = Runner(config(), name_filter=["HOURS", "only"], only_prompts=["short"])
+    assert {(t.name, p.id) for t, p, _ in runner.plan()} == {("hours", "short"), ("only good", "short")}
