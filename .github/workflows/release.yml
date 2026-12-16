@@ -35,7 +35,7 @@ jobs:
           awk -v v="$version" '
             $0 ~ "^## \\[?" v "\\]?" { on = 1; next }
             /^## / { on = 0 }
-            on
+            on && !/^\[[^]]*\]: /
           ' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "uji $version" > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --title "uji $version" --notes-file notes.md

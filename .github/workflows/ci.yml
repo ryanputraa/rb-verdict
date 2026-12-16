@@ -43,7 +43,10 @@ jobs:
           /tmp/venv/bin/pip install dist/*.whl
           /tmp/venv/bin/uji --version
           python examples/support-bot/fake_server.py 8765 &
-          sleep 1
+          python -c "import socket, time
+          for _ in range(50):
+              try: socket.create_connection(('127.0.0.1', 8765), 0.2).close(); break
+              except OSError: time.sleep(0.2)"
           # The stand-in "mini" model fails two tests on purpose, so ask for 80% rather than all.
           /tmp/venv/bin/uji run -c examples/support-bot/uji.yaml --min-pass-rate 0.8 \
             --junit support-bot.xml --html support-bot.html --markdown "$GITHUB_STEP_SUMMARY"
