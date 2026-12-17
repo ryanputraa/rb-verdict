@@ -626,7 +626,12 @@ def _python_result(value: Any, name: str) -> Check:
     reason = ""
     if isinstance(value, dict):
         reason = _text(value.get("reason", ""))
-        value = value["score"] if "score" in value and value.get("pass") is None else value.get("pass")
+        flag, score = value.get("pass"), value.get("score")
+        # With both, the flag decides and the score counts toward the test's score.
+        if isinstance(flag, bool) and isinstance(score, (int, float)) and not isinstance(score, bool):
+            score = 0.0 if math.isnan(score) else max(0.0, min(1.0, float(score)))
+            return Check("python", flag, score, reason or ("ok" if flag else f"{name} returned False"))
+        value = score if "score" in value and flag is None else flag
     elif isinstance(value, tuple) and len(value) == 2:
         value, reason = value[0], _text(value[1])
     if isinstance(value, bool):

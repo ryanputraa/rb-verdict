@@ -13,6 +13,11 @@ All notable changes to Verdict are listed here. The format follows
   default config is `verdict.yaml`, the cache lives in `.verdict/`, and the `command` provider sets
   `VERDICT_PROMPT`, `VERDICT_SYSTEM` and `VERDICT_MESSAGES`.
 
+### Fixed
+
+- A Python check that returns a dict with both `pass` and `score` keeps its score. The score used to
+  be replaced by 1 or 0, which skewed weighted scores and made a check's `threshold` meaningless.
+
 ## [0.1.0] - 2026-12-16
 
 The first release.

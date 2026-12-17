@@ -292,6 +292,19 @@ async def test_python_check_results(tmp_path):
     assert not (await run("nan")).passed
 
 
+async def test_python_check_dict_keeps_both_pass_and_score(tmp_path):
+    (tmp_path / "c.py").write_text(
+        "def partial(answer, vars):\n    return {'pass': True, 'score': 0.6, 'reason': 'most of it'}\n"
+        "def close(answer, vars):\n    return {'pass': False, 'score': 0.9}\n"
+    )
+    partial = await check({"type": "python", "value": "c.py:partial"}, "x", base=tmp_path)
+    assert partial.passed and partial.score == 0.6 and partial.reason == "most of it"
+    close = await check({"type": "python", "value": "c.py:close"}, "x", base=tmp_path)
+    assert not close.passed and close.score == 0.9
+    strict = await check({"type": "python", "value": "c.py:partial", "threshold": 0.8}, "x", base=tmp_path)
+    assert not strict.passed  # the threshold applies to the score the check returned
+
+
 async def test_python_check_that_fails_to_load_is_a_config_error(tmp_path):
     (tmp_path / "broken.py").write_text("def f(:\n")
     with pytest.raises(AssertionConfigError, match="loading broken.py failed: SyntaxError"):
