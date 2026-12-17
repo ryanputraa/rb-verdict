@@ -136,7 +136,7 @@ class OpenAICompatible(Provider):
         if not config.get("model"):
             raise ProviderError(f"provider {id}: model is required")
         # Like the official clients: an explicit base_url, else $OPENAI_BASE_URL, else OpenAI.
-        # That is also how `kaset run -- verdict run` points Verdict at its recordings.
+        # That is also how `reverb run -- verdict run` points Verdict at its recordings.
         base_url = config.get("base_url") or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
         self.base_url = str(base_url).rstrip("/")
         headers = {"Content-Type": "application/json"}

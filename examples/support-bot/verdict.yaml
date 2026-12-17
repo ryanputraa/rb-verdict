@@ -2,7 +2,7 @@
 # Runs offline against the stand-in server next to this file:
 #   python examples/support-bot/fake_server.py &
 #   verdict run -c examples/support-bot/verdict.yaml
-# For real models, change base_url and model, or set OPENAI_BASE_URL (that's how kaset plugs in).
+# For real models, change base_url and model, or set OPENAI_BASE_URL (that's how Reverb plugs in).
 description: Toko Kopi Senja support bot
 
 providers:

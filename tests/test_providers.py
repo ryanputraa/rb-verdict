@@ -117,12 +117,12 @@ async def test_command_runs_from_the_config_folder(tmp_path):
 async def test_base_url_comes_from_the_config_then_openai_base_url(monkeypatch):
     urls = []
     transport = httpx.MockTransport(lambda r: urls.append(str(r.url)) or httpx.Response(200, json=chat_reply("x")))
-    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9/kaset/")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9/reverb/")
     p = make_provider({"type": "openai", "model": "m"}, transport)
     await p.complete([Message("user", "x")])
     p = make_provider({"type": "openai", "model": "m", "base_url": "http://local/v1"}, transport)
     await p.complete([Message("user", "x")])
-    assert urls == ["http://127.0.0.1:9/kaset/chat/completions", "http://local/v1/chat/completions"]
+    assert urls == ["http://127.0.0.1:9/reverb/chat/completions", "http://local/v1/chat/completions"]
     monkeypatch.delenv("OPENAI_BASE_URL")
     assert make_provider({"type": "openai", "model": "m"}).fingerprint["base_url"] == "https://api.openai.com/v1"
 

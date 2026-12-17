@@ -241,7 +241,7 @@ def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_open
     fake_openai.reply = lambda body: (
         "We're open 8 to 17 on Sunday." if "Sunday" in body["messages"][-1]["content"] else "?"
     )
-    monkeypatch.setenv("OPENAI_BASE_URL", fake_openai.base_url)  # what `kaset run` sets
+    monkeypatch.setenv("OPENAI_BASE_URL", fake_openai.base_url)  # what `reverb run` sets
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     config = tmp_path / "verdict.yaml"
     config.write_text(

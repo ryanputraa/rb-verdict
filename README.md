@@ -447,31 +447,31 @@ didn't change are only asked once. `verdict compare` matches results by test nam
 provider id. It lists regressions, fixes, cases that still fail, new cases and removed cases, along
 with the change in pass rate and average score.
 
-### Offline, repeatable runs with kaset
+### Offline, repeatable runs with Reverb
 
-[kaset](https://github.com/ryanputraa/kaset) is a record/replay proxy for model APIs. It sets
+[Reverb](https://github.com/ryanputraa/reverb) is a record/replay proxy for model APIs. It sets
 `OPENAI_BASE_URL` for the command it runs. Verdict's `openai` provider uses that variable when
 `base_url` isn't set, so the two work together with no change to Verdict. Record once with a
 real key:
 
 ```sh
-OPENAI_API_KEY=sk-... kaset run -- verdict run --no-cache
-git add .kaset                 # review and commit the recordings
+OPENAI_API_KEY=sk-... reverb run -- verdict run --no-cache
+git add .reverb                # review and commit the recordings
 ```
 
-In CI, kaset replays the recordings, which needs no key and no network. A request it has no
+In CI, Reverb replays the recordings, which needs no key and no network. A request it has no
 recording for fails with an explanation, so a prompt change that wasn't re-recorded shows up as an
 error instead of a stale pass.
 
 ```yaml
-- run: go install github.com/ryanputraa/kaset/cmd/kaset@latest
-- run: kaset run -- verdict run --no-cache --junit verdict.xml   # replay mode, because CI is set
+- run: go install github.com/ryanputraa/reverb/cmd/reverb@latest
+- run: reverb run -- verdict run --no-cache --junit verdict.xml   # replay mode, because CI is set
 ```
 
-Under kaset, pass `--no-cache`. kaset is the cache there, and because its port changes from run to
+Under Reverb, pass `--no-cache`. Reverb is the cache there, and because its port changes from run to
 run, Verdict's own cache would only collect entries it never reuses. For a provider that needs a
 fixed `base_url` locally, write `base_url: ${OPENAI_BASE_URL:-http://localhost:11434/v1}` so that
-kaset can still redirect it, as `examples/support-bot` does. Judge calls go through kaset too, so a
+Reverb can still redirect it, as `examples/support-bot` does. Judge calls go through Reverb too, so a
 replayed run gives the same results every time.
 
 ## Examples
