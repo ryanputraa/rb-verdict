@@ -21,6 +21,8 @@ All notable changes to Verdict are listed here. The format follows
   request. Every case that shares the request now reports the error.
 - `--min-pass-rate` compares the exact share of passing cases. It used the rate rounded to four
   decimals, so 1808 passes out of 2009 (89.995%) met a minimum of 0.9.
+- A JSON Schema whose `type` holds something other than a type name, such as a mapping, is reported
+  as a config error instead of stopping Verdict with a traceback.
 
 ## [0.1.0] - 2026-12-16
 

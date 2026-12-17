@@ -160,6 +160,8 @@ def test_check_schema_rejects_what_it_would_misread():
         ({"patternProperties": {"(": {}}}, "bad pattern"),
         ({"properties": []}, "should be a mapping"),
         ({"enum": "a"}, "should be a list"),
+        ({"type": ["string", {"x": 1}]}, "unknown type"),
+        ({"type": {}}, "unknown type"),
     ],
 )
 def test_check_schema_rejects_keyword_values_of_the_wrong_type(bad, message):

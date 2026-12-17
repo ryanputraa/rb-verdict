@@ -93,7 +93,7 @@ def check_schema(schema: Any, path: str = "#") -> None:
             raise SchemaError(f"{path}: unsupported keyword {key!r}")
         if key == "type":
             for name in sub if isinstance(sub, list) else [sub]:
-                if name not in _TYPES:
+                if not isinstance(name, str) or name not in _TYPES:
                     raise SchemaError(f"{path}: unknown type {name!r}")
         elif key == "$ref" and not str(sub).startswith("#"):
             raise SchemaError(f"{path}: only references within the schema are supported, not {sub!r}")
