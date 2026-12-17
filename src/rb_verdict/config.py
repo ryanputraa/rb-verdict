@@ -308,6 +308,13 @@ def _providers(raw: Any, top: _Loc) -> list[dict[str, Any]]:
                 raise ploc.error(f"{flag} should be true or false, not {p[flag]!r}")
         if "timeout" in p:
             _number(p["timeout"], ploc, "timeout", 0.001)
+        if "retries" in p and (isinstance(p["retries"], bool) or not isinstance(p["retries"], int) or p["retries"] < 0):
+            raise ploc.error(f"retries should be a whole number, 0 or more, not {p['retries']!r}")
+        for key in ("headers", "extra_body", "env", "replies"):
+            if p.get(key) is not None and not isinstance(p[key], dict):
+                raise ploc.error(f"{key} should be a mapping, not {_kind(p[key])}")
+        if p.get("cwd") is not None and not isinstance(p["cwd"], str):
+            raise ploc.error(f"cwd should be text, not {_kind(p['cwd'])}")
         p = dict(p)
         p.setdefault("id", kind + (f"-{p['model']}" if p.get("model") else ""))
         p["id"] = str(p["id"])

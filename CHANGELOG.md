@@ -23,6 +23,9 @@ All notable changes to Verdict are listed here. The format follows
   decimals, so 1808 passes out of 2009 (89.995%) met a minimum of 0.9.
 - A JSON Schema whose `type` holds something other than a type name, such as a mapping, is reported
   as a config error instead of stopping Verdict with a traceback.
+- Provider settings of the wrong kind (`headers`, `extra_body`, `env` or `replies` that aren't a mapping,
+  a `cwd` that isn't text, a negative `retries`) are config errors with the file and line. They used
+  to crash with a traceback or fail every case with an unrelated error.
 
 ## [0.1.0] - 2026-12-16
 
