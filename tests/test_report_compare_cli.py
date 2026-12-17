@@ -337,3 +337,13 @@ def test_cli_shows_progress_on_a_terminal(tmp_path, monkeypatch):
     assert code == 1
     assert "\r  1/2 " in err and "\r  2/2 " in err and err.endswith("\r")
     assert "\x1b[" in out  # colour on a terminal
+
+
+def test_min_pass_rate_is_not_met_by_rounding_up(tmp_path):
+    # 1808 of 2009 is 89.995%, which the summary rounds to 0.9
+    lines = [json.dumps({"name": f"t{i}", "vars": {"prompt": "ok" if i < 1808 else "no"}}) for i in range(2009)]
+    (tmp_path / "cases.jsonl").write_text("\n".join(lines))
+    config = tmp_path / "verdict.yaml"
+    config.write_text("providers: [echo]\ndefaults:\n  assert: [{icontains: ok}]\ntests: [file://cases.jsonl]\n")
+    code, out, _ = cli("run", "-c", str(config), "--no-cache", "--min-pass-rate", "0.9")
+    assert code == 1 and "is under the minimum of 90.0%" in out

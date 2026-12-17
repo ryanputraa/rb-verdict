@@ -149,7 +149,8 @@ async def _run(args: argparse.Namespace, out: TextIO, err: TextIO, transport: ht
     if args.markdown:
         _append(args.markdown, report.markdown(result))
     if args.min_pass_rate is not None:
-        rate = result.summary["pass_rate"]
+        s = result.summary
+        rate = s["passed"] / s["total"] if s["total"] else 0.0  # not the rounded pass_rate, which can round up
         ok = rate >= args.min_pass_rate - 1e-9
         out.write(f"pass rate {rate:.1%} {'meets' if ok else 'is under'} the minimum of {args.min_pass_rate:.1%}\n")
         return 0 if ok else 1

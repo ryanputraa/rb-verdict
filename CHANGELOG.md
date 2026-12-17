@@ -19,6 +19,8 @@ All notable changes to Verdict are listed here. The format follows
   be replaced by 1 or 0, which skewed weighted scores and made a check's `threshold` meaningless.
 - A run no longer hangs when writing an answer to the cache fails while other cases wait for the same
   request. Every case that shares the request now reports the error.
+- `--min-pass-rate` compares the exact share of passing cases. It used the rate rounded to four
+  decimals, so 1808 passes out of 2009 (89.995%) met a minimum of 0.9.
 
 ## [0.1.0] - 2026-12-16
 
