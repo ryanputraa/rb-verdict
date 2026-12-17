@@ -1,7 +1,7 @@
 import pytest
 
-from uji.cache import Cache
-from uji.providers import Completion, Message, make_provider
+from rb_verdict.cache import Cache
+from rb_verdict.providers import Completion, Message, make_provider
 
 MESSAGES = [Message("system", "Be brief."), Message("user", "Halo")]
 

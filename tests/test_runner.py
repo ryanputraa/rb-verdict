@@ -6,11 +6,11 @@ from pathlib import Path
 import httpx
 import pytest
 
-from uji.assertions import Check
-from uji.cache import Cache
-from uji.config import parse
-from uji.providers import Completion, Provider
-from uji.runner import Runner, RunResult, weighted_score
+from rb_verdict.assertions import Check
+from rb_verdict.cache import Cache
+from rb_verdict.config import parse
+from rb_verdict.providers import Completion, Provider
+from rb_verdict.runner import Runner, RunResult, weighted_score
 
 CONFIG = {
     "description": "shop bot",
@@ -33,7 +33,7 @@ CONFIG = {
 
 
 def config(**changes):
-    return parse({**CONFIG, **changes}, Path("uji.yaml"))
+    return parse({**CONFIG, **changes}, Path("verdict.yaml"))
 
 
 async def test_runs_the_matrix():
@@ -95,9 +95,9 @@ async def test_cache_and_openai_over_http(tmp_path):
             "prompts": ["{{ q }}"],
             "tests": [{"name": "a", "vars": {"q": "when?"}, "assert": ["icontains: toko"]}],
         },
-        tmp_path / "uji.yaml",
+        tmp_path / "verdict.yaml",
     )
-    cache = Cache(tmp_path / ".uji" / "cache.db")
+    cache = Cache(tmp_path / ".verdict" / "cache.db")
     first = await Runner(cfg, cache=cache, transport=httpx.MockTransport(handler)).run()
     second = await Runner(cfg, cache=cache, transport=httpx.MockTransport(handler)).run()
     assert len(calls) == 1
@@ -115,9 +115,9 @@ async def test_results_round_trip():
 
 
 async def test_the_order_agent_example_passes():
-    from uji.config import load
+    from rb_verdict.config import load
 
-    run = await Runner(load(Path(__file__).parent.parent / "examples" / "order-agent" / "uji.yaml")).run()
+    run = await Runner(load(Path(__file__).parent.parent / "examples" / "order-agent" / "verdict.yaml")).run()
     assert run.ok, [(r.test, r.error, r.checks) for r in run.results if not r.passed]
     assert run.summary["total"] == 6
 
@@ -180,7 +180,7 @@ def fake_providers(monkeypatch, made):
         p.config = cfg
         return p
 
-    monkeypatch.setattr("uji.runner.make_provider", make)
+    monkeypatch.setattr("rb_verdict.runner.make_provider", make)
 
 
 async def test_concurrency_limits_per_provider_without_holding_up_others(monkeypatch):
@@ -192,7 +192,7 @@ async def test_concurrency_limits_per_provider_without_holding_up_others(monkeyp
             "concurrency": 3,
             "tests": [{"name": f"t{i}", "vars": {"prompt": str(i)}} for i in range(6)],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     order = []
     await Runner(cfg, on_result=lambda r: order.append(r.provider)).run()
@@ -208,7 +208,7 @@ async def test_a_judge_that_is_also_under_test_does_not_deadlock():
             "defaults": {"judge": "bot"},
             "tests": [{"name": f"t{i}", "vars": {"prompt": "x"}, "assert": [{"judge": "is JSON"}]} for i in range(3)],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     run = await asyncio.wait_for(Runner(cfg).run(), 5)
     assert run.ok
@@ -229,7 +229,7 @@ async def test_judge_answers_are_cached_and_identical_requests_shared(tmp_path, 
                 {"name": "b", "vars": {"prompt": "When?"}, "assert": [{"judge": "gives a time"}]},
             ],
         },
-        tmp_path / "uji.yaml",
+        tmp_path / "verdict.yaml",
     )
     with Cache(tmp_path / "c.db") as cache:
         first = await Runner(cfg, cache=cache).run()
@@ -254,10 +254,12 @@ async def test_command_answers_are_not_cached_unless_asked(tmp_path):
     }
     with Cache(tmp_path / "c.db") as cache:
         for _ in range(2):
-            await Runner(parse(raw, tmp_path / "uji.yaml"), cache=cache).run()
+            await Runner(parse(raw, tmp_path / "verdict.yaml"), cache=cache).run()
         assert counter.read_text() == "2"  # the agent's code may have changed: ask it again
         raw["providers"][0]["cache"] = True
-        outputs = [(await Runner(parse(raw, tmp_path / "uji.yaml"), cache=cache).run()).results[0] for _ in range(2)]
+        outputs = [
+            (await Runner(parse(raw, tmp_path / "verdict.yaml"), cache=cache).run()).results[0] for _ in range(2)
+        ]
     assert counter.read_text() == "3" and outputs[1].cached and outputs[1].output == "answer 3"
 
 
@@ -270,7 +272,7 @@ async def test_one_broken_case_does_not_stop_the_run():
             ],
             "tests": [{"name": "a", "vars": {"prompt": "hi"}, "assert": ["contains: hi"]}],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     bad, good = (await Runner(cfg).run()).results
     assert bad.error and "TemplateError" in bad.error and good.passed
@@ -286,7 +288,7 @@ async def test_only_the_providers_in_use_are_set_up(monkeypatch):
             ],
             "tests": [{"name": "a", "vars": {"prompt": "x"}}],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     run = await Runner(cfg, only_providers=["local"]).run()
     assert run.ok and [r.provider for r in run.results] == ["local"]
@@ -300,7 +302,7 @@ async def test_python_checks_see_only_the_test_vars(tmp_path):
             "tests": [{"name": "a", "vars": {"q": "x"}, "prompts": None, "assert": ["python: c.py:keys"]}],
             "prompts": ["{{ q }}"],
         },
-        tmp_path / "uji.yaml",
+        tmp_path / "verdict.yaml",
     )
     (result,) = (await Runner(cfg).run()).results
     assert result.passed, result.checks
@@ -318,7 +320,7 @@ async def test_assertions_can_use_the_output_and_typed_vars():
                 }
             ],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     (result,) = (await Runner(cfg).run()).results
     assert result.passed, result.checks
@@ -345,7 +347,7 @@ def test_judge_only_providers_are_left_out_of_the_matrix():
                 {"name": "b", "provider": "grader", "vars": {"prompt": "x"}},
             ],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     assert [(t.name, p["id"]) for t, _, p in Runner(cfg).plan()] == [("a", "bot"), ("b", "grader")]
 
@@ -355,7 +357,7 @@ async def test_the_support_bot_example_runs_against_its_stand_in_server(monkeypa
     import threading
     from http.server import ThreadingHTTPServer
 
-    from uji.config import load
+    from rb_verdict.config import load
 
     folder = Path(__file__).parent.parent / "examples" / "support-bot"
     spec = importlib.util.spec_from_file_location("support_bot_fake_server", folder / "fake_server.py")
@@ -366,7 +368,7 @@ async def test_the_support_bot_example_runs_against_its_stand_in_server(monkeypa
     thread.start()
     monkeypatch.setenv("OPENAI_BASE_URL", f"http://127.0.0.1:{server.server_address[1]}/v1")
     try:
-        run = await Runner(load(folder / "uji.yaml")).run()
+        run = await Runner(load(folder / "verdict.yaml")).run()
     finally:
         server.shutdown()
         server.server_close()
@@ -378,7 +380,7 @@ async def test_the_support_bot_example_runs_against_its_stand_in_server(monkeypa
 
 
 async def test_assertion_problems_mark_the_case_as_an_error(monkeypatch):
-    from uji import assertions
+    from rb_verdict import assertions
 
     def boom(spec, text, ctx):
         raise RuntimeError("boom")
@@ -401,7 +403,7 @@ async def test_assertion_problems_mark_the_case_as_an_error(monkeypatch):
                 {"name": "crash", "vars": {"prompt": "hi"}, "assert": [{"ends-with": "hi"}]},
             ],
         },
-        Path("uji.yaml"),
+        Path("verdict.yaml"),
     )
     results = {r.test: r for r in (await Runner(cfg, only_providers=["bot"]).run()).results}
     assert results["missing var"].error.startswith("assertion contains:")

@@ -1,4 +1,4 @@
-"""``uji run``, ``uji compare``, ``uji init`` and ``uji cache clear``.
+"""``verdict run``, ``verdict compare``, ``verdict init`` and ``verdict cache clear``.
 
 Exit codes: 0 when everything passed, 1 when a test failed (``run``) or something regressed
 (``compare``), and 2 for a problem with the config, a results file or the command line.
@@ -31,12 +31,12 @@ class UsageError(Exception):
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="uji", description="Test prompts and AI agents like code.")
-    p.add_argument("--version", action="version", version=f"uji {__version__}")
+    p = argparse.ArgumentParser(prog="verdict", description="Test prompts and AI agents like code.")
+    p.add_argument("--version", action="version", version=f"verdict {__version__}")
     sub = p.add_subparsers(dest="command", required=True, metavar="{run,compare,init,cache}")
 
     run = sub.add_parser("run", help="run the tests in a config")
-    run.add_argument("-c", "--config", default="uji.yaml", help="the config file (default uji.yaml)")
+    run.add_argument("-c", "--config", default="verdict.yaml", help="the config file (default verdict.yaml)")
     run.add_argument("-p", "--provider", action="append", help="only this provider (repeatable)")
     run.add_argument("--prompt", action="append", help="only this prompt (repeatable)")
     run.add_argument(
@@ -44,7 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("-j", "--concurrency", type=int, help="requests in flight (default from config, or 4)")
     run.add_argument("--no-cache", action="store_true", help="always ask the providers")
-    run.add_argument("--cache-dir", default=".uji", help="where answers are cached (default .uji)")
+    run.add_argument("--cache-dir", default=".verdict", help="where answers are cached (default .verdict)")
     run.add_argument("--list", action="store_true", help="list the cases that would run, and stop")
     run.add_argument(
         "--min-pass-rate",
@@ -52,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
         metavar="RATE",
         help="exit 0 when at least this share of cases pass (0 to 1), instead of requiring all",
     )
-    run.add_argument("-o", "--output", help="write results as JSON (for uji compare)")
+    run.add_argument("-o", "--output", help="write results as JSON (for verdict compare)")
     run.add_argument("--junit", help="write JUnit XML for CI")
     run.add_argument("--html", help="write a self-contained HTML report")
     run.add_argument("--markdown", help="append a Markdown summary to this file (e.g. $GITHUB_STEP_SUMMARY)")
@@ -60,16 +60,16 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--no-color", action="store_true", help="plain text (also when NO_COLOR is set)")
 
     cmp_ = sub.add_parser("compare", help="compare two result files and fail on regressions")
-    cmp_.add_argument("before", help="results of the baseline run (uji run -o)")
+    cmp_.add_argument("before", help="results of the baseline run (verdict run -o)")
     cmp_.add_argument("after", help="results of the new run")
     cmp_.add_argument("--markdown", help="append the comparison as Markdown to this file")
 
-    init = sub.add_parser("init", help="write a starter uji.yaml")
-    init.add_argument("path", nargs="?", default="uji.yaml")
+    init = sub.add_parser("init", help="write a starter verdict.yaml")
+    init.add_argument("path", nargs="?", default="verdict.yaml")
 
     cache = sub.add_parser("cache", help="manage cached answers")
     cache.add_argument("action", choices=["clear"])
-    cache.add_argument("--cache-dir", default=".uji", help="where answers are cached (default .uji)")
+    cache.add_argument("--cache-dir", default=".verdict", help="where answers are cached (default .verdict)")
     return p
 
 
@@ -166,7 +166,7 @@ def _read_results(path: str) -> RunResult:
     try:
         return RunResult.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError) as e:
-        raise UsageError(f"{path}: not a uji results file ({e})") from e
+        raise UsageError(f"{path}: not a Verdict results file ({e})") from e
 
 
 def _compare(args: argparse.Namespace, out: TextIO) -> int:
@@ -183,7 +183,7 @@ def _init(args: argparse.Namespace, out: TextIO) -> int:
     if path.exists():
         raise UsageError(f"{path} already exists")
     path.write_text(STARTER, encoding="utf-8")
-    out.write(f"wrote {path}; point the provider at a model you have, then run `uji run`\n")
+    out.write(f"wrote {path}; point the provider at a model you have, then run `verdict run`\n")
     return 0
 
 
@@ -217,13 +217,13 @@ def main(
             return _cache(args, out)
         return asyncio.run(_run(args, out, err, transport))
     except (ConfigError, ProviderError, UsageError) as e:
-        err.write(f"uji: {e}\n")
+        err.write(f"verdict: {e}\n")
         return 2
     except (OSError, sqlite3.Error) as e:
-        err.write(f"uji: {type(e).__name__}: {e}\n")
+        err.write(f"verdict: {type(e).__name__}: {e}\n")
         return 2
     except KeyboardInterrupt:
-        err.write("uji: interrupted\n")
+        err.write("verdict: interrupted\n")
         return 130
 
 

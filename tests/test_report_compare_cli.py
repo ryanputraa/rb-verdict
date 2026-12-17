@@ -5,11 +5,11 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from uji import report
-from uji.cli import main
-from uji.compare import compare, render
-from uji.compare import markdown as compare_markdown
-from uji.runner import CaseResult, RunResult
+from rb_verdict import report
+from rb_verdict.cli import main
+from rb_verdict.compare import compare, render
+from rb_verdict.compare import markdown as compare_markdown
+from rb_verdict.runner import CaseResult, RunResult
 
 
 def result(name, passed, provider="p", error=None, output="answer"):
@@ -84,14 +84,14 @@ def cli(*argv):
 
 
 def test_cli_run_and_compare(tmp_path):
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text(STARTER_LIKE)
     code, out, _ = cli(
         "run",
         "-c",
         str(config),
         "--cache-dir",
-        str(tmp_path / ".uji"),
+        str(tmp_path / ".verdict"),
         "-o",
         str(tmp_path / "a.json"),
         "--junit",
@@ -117,13 +117,13 @@ def test_cli_run_and_compare(tmp_path):
 
 
 def test_cli_init_and_errors(tmp_path):
-    target = tmp_path / "uji.yaml"
+    target = tmp_path / "verdict.yaml"
     assert cli("init", str(target))[0] == 0
     assert "providers:" in target.read_text()
     code, _, err = cli("init", str(target))
     assert code == 2 and "already exists" in err
     code, _, err = cli("run", "-c", str(tmp_path / "missing.yaml"))
-    assert code == 2 and "uji init" in err
+    assert code == 2 and "verdict init" in err
     code, out, _ = cli("run", "-c", str(target), "-k", "no such test")
     assert code == 1 and "no tests matched" in out
     (tmp_path / "junk.json").write_text("[]")
@@ -200,7 +200,7 @@ def test_errors_count_as_regressions():
 
 
 def test_cli_list_min_pass_rate_and_cache_clear(tmp_path):
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text(STARTER_LIKE)
     code, out, _ = cli("run", "-c", str(config), "--list")
     assert code == 0 and out.splitlines() == ["sunday | default | bot", "monday | default | bot", "2 cases"]
@@ -219,10 +219,10 @@ def test_cli_list_min_pass_rate_and_cache_clear(tmp_path):
 
 
 def test_cli_config_errors_name_the_line(tmp_path):
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text("providers: [echo]\ntests:\n  - name: a\n    asserts: [is-json]\n")
     code, _, err = cli("run", "-c", str(config))
-    assert code == 2 and err.startswith("uji: uji.yaml:3: tests[0]: unknown test setting 'asserts'")
+    assert code == 2 and err.startswith("verdict: verdict.yaml:3: tests[0]: unknown test setting 'asserts'")
 
 
 def test_cli_compare_markdown_and_bad_files(tmp_path):
@@ -234,7 +234,7 @@ def test_cli_compare_markdown_and_bad_files(tmp_path):
     assert "❌ 1 regressions" in (tmp_path / "out" / "cmp.md").read_text()
     (tmp_path / "bad.json").write_text("{not json")
     code, _, err = cli("compare", str(tmp_path / "bad.json"), str(b))
-    assert code == 2 and "not a uji results file" in err
+    assert code == 2 and "not a Verdict results file" in err
 
 
 def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_openai, monkeypatch):
@@ -243,7 +243,7 @@ def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_open
     )
     monkeypatch.setenv("OPENAI_BASE_URL", fake_openai.base_url)  # what `kaset run` sets
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text(
         "providers:\n  - {id: api, type: openai, model: test-model, temperature: 0}\n"
         "prompts:\n  - {id: p, system: Be brief., template: '{{ q }}'}\n"
@@ -251,7 +251,7 @@ def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_open
         "  - {name: sunday, vars: {q: 'Open on Sunday?'}, assert: ['icontains: sunday', {regex: '\\d+'}]}\n"
         "  - {name: monday, vars: {q: 'Monday?'}, assert: ['icontains: monday']}\n"
     )
-    args = ["run", "-c", str(config), "--cache-dir", str(tmp_path / ".uji"), "-o", str(tmp_path / "r.json")]
+    args = ["run", "-c", str(config), "--cache-dir", str(tmp_path / ".verdict"), "-o", str(tmp_path / "r.json")]
     code, out, _ = cli(*args)
     assert code == 1 and "1 passed, 1 failed" in out
     assert fake_openai.requests[0]["model"] == "test-model" and fake_openai.requests[0]["temperature"] == 0
@@ -264,8 +264,8 @@ def test_end_to_end_against_a_local_openai_compatible_server(tmp_path, fake_open
 
 
 def test_python_dash_m():
-    out = subprocess.run([sys.executable, "-m", "uji", "--version"], capture_output=True, text=True, check=True)
-    assert out.stdout.startswith("uji ")
+    out = subprocess.run([sys.executable, "-m", "rb_verdict", "--version"], capture_output=True, text=True, check=True)
+    assert out.stdout.startswith("verdict ")
 
 
 def test_terminal_lists_every_failed_check():
@@ -310,7 +310,7 @@ def test_html_shows_timing_tokens_vars_and_errors():
 
 
 def test_cli_rejects_bad_flags_and_reports_io_errors(tmp_path, monkeypatch):
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text(STARTER_LIKE)
     code, _, err = cli("run", "-c", str(config), "--min-pass-rate", "2")
     assert code == 2 and "--min-pass-rate should be from 0 to 1" in err
@@ -318,20 +318,20 @@ def test_cli_rejects_bad_flags_and_reports_io_errors(tmp_path, monkeypatch):
     assert code == 2 and "--concurrency should be at least 1" in err
     (tmp_path / "file").write_text("")
     code, _, err = cli("run", "-c", str(config), "--no-cache", "-o", str(tmp_path / "file" / "out.json"))
-    assert code == 2 and err.startswith("uji: ")
+    assert code == 2 and err.startswith("verdict: ")
 
     def interrupted(*args, **kwargs):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("uji.cli.load", interrupted)
+    monkeypatch.setattr("rb_verdict.cli.load", interrupted)
     code, _, err = cli("run", "-c", str(config))
     assert code == 130 and "interrupted" in err
 
 
 def test_cli_shows_progress_on_a_terminal(tmp_path, monkeypatch):
-    config = tmp_path / "uji.yaml"
+    config = tmp_path / "verdict.yaml"
     config.write_text(STARTER_LIKE)
-    monkeypatch.setattr("uji.cli._isatty", lambda stream: True)
+    monkeypatch.setattr("rb_verdict.cli._isatty", lambda stream: True)
     monkeypatch.delenv("NO_COLOR", raising=False)
     code, out, err = cli("run", "-c", str(config), "--no-cache")
     assert code == 1

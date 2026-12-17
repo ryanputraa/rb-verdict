@@ -8,7 +8,7 @@ build/
 *.db
 *.jsonl
 !tests/data/*.jsonl
-.uji/
+.verdict/
 .coverage
 htmlcov/
 .mypy_cache/

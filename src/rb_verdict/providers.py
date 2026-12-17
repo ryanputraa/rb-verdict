@@ -136,7 +136,7 @@ class OpenAICompatible(Provider):
         if not config.get("model"):
             raise ProviderError(f"provider {id}: model is required")
         # Like the official clients: an explicit base_url, else $OPENAI_BASE_URL, else OpenAI.
-        # That is also how `kaset run -- uji run` points uji at its recordings.
+        # That is also how `kaset run -- verdict run` points Verdict at its recordings.
         base_url = config.get("base_url") or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
         self.base_url = str(base_url).rstrip("/")
         headers = {"Content-Type": "application/json"}
@@ -249,8 +249,8 @@ class Command(Provider):
     """Run a program with the prompt on stdin and read the answer from stdout.
 
     Good for testing a whole agent rather than one model call. The program also gets the prompt in
-    ``UJI_PROMPT``, the system prompt in ``UJI_SYSTEM`` and every message as JSON in
-    ``UJI_MESSAGES`` (each left out when it's too big for an environment variable).
+    ``VERDICT_PROMPT``, the system prompt in ``VERDICT_SYSTEM`` and every message as JSON in
+    ``VERDICT_MESSAGES`` (each left out when it's too big for an environment variable).
 
     The command is run directly, never through a shell, so nothing in a test or an answer can
     inject shell syntax. Answers aren't cached unless the provider sets ``cache: true``, because the
@@ -288,9 +288,11 @@ class Command(Provider):
         system = "\n\n".join(m.content for m in messages if m.role == "system")
         prompt = "\n\n".join(m.content for m in messages if m.role != "system")
         extra = {
-            "UJI_PROMPT": prompt,
-            "UJI_SYSTEM": system,
-            "UJI_MESSAGES": json.dumps([{"role": m.role, "content": m.content} for m in messages], ensure_ascii=False),
+            "VERDICT_PROMPT": prompt,
+            "VERDICT_SYSTEM": system,
+            "VERDICT_MESSAGES": json.dumps(
+                [{"role": m.role, "content": m.content} for m in messages], ensure_ascii=False
+            ),
         }
         env = {**os.environ, **{k: v for k, v in extra.items() if len(v.encode()) < self.ENV_LIMIT}, **self.env}
         started = time.perf_counter()

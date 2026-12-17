@@ -114,7 +114,7 @@ def junit(run: RunResult) -> str:
     s = run.summary
     suites = ET.Element(
         "testsuites",
-        name=_xml(run.description or "uji"),
+        name=_xml(run.description or "verdict"),
         tests=str(len(run.results)),
         failures=str(s["failed"]),
         errors=str(s["errors"]),
@@ -184,7 +184,7 @@ def markdown(run: RunResult, *, max_failures: int = 50) -> str:
     counts = f"{s['passed']}/{s['total']} passed"
     if s["errors"]:
         counts += f", {s['errors']} errors"
-    out = [f"### {head} {md_text(run.description or 'uji', 120)}: {counts}", ""]
+    out = [f"### {head} {md_text(run.description or 'Verdict', 120)}: {counts}", ""]
     columns = [
         md_text(p, 60) if len(prompts) == 1 else f"{md_text(pr, 40)} @ {md_text(p, 40)}"
         for pr in prompts
@@ -321,7 +321,7 @@ def html_report(run: RunResult) -> str:
             f"<div class='card'>{_esc(pid)}<b>{row['passed']}/{sum(row.values())}</b>"
             f"<div class='meter'><i style='width:{pct:.1f}%'></i></div></div>"
         )
-    title = _esc(run.description or "uji results")
+    title = _esc(run.description or "Verdict results")
     csp = (
         "default-src 'none'; img-src data:; style-src 'unsafe-inline'; "
         f"script-src 'sha256-{_SCRIPT_HASH}'; base-uri 'none'; form-action 'none'"
@@ -331,7 +331,7 @@ def html_report(run: RunResult) -> str:
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{csp}">
-<meta name="generator" content="uji {_esc(run.version)}">
+<meta name="generator" content="Verdict {_esc(run.version)}">
 <title>{title}</title>
 <style>{_STYLE}</style></head><body>
 <h1>{title}</h1>

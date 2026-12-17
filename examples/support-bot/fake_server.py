@@ -8,7 +8,7 @@ It serves POST /v1/chat/completions with scripted answers:
   limit the shop doesn't have, and passes the rest.
 
 Run it with `python fake_server.py` (port 8765) or `python fake_server.py 9000`, and stop it with
-Ctrl-C. Point uji at a real server instead by changing base_url in uji.yaml, or by setting
+Ctrl-C. Point Verdict at a real server instead by changing base_url in verdict.yaml, or by setting
 OPENAI_BASE_URL. Standard library only.
 """
 

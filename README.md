@@ -1,11 +1,11 @@
-# uji
+# Verdict
 
-[![ci](https://github.com/ryanputraa/uji/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanputraa/uji/actions/workflows/ci.yml)
+[![ci](https://github.com/ryanputraa/rb-verdict/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanputraa/rb-verdict/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-*Uji* is Indonesian for "test". uji tests prompts and AI agents the way you test code. You write
-cases in YAML, run them against one or more models or your own agent, and get a pass/fail report
+Verdict tests prompts and AI agents the way you test code. You write cases in YAML, run them
+against one or more models or your own agent, and get a pass/fail verdict on every case in a report
 that CI understands.
 
 ```yaml
@@ -20,7 +20,7 @@ tests:
 ## Why
 
 A prompt change that fixes one answer often breaks another, and you won't see it by trying a few
-questions by hand. uji gives you a test suite for that:
+questions by hand. Verdict gives you a test suite for that:
 
 - **Any model or agent.** It works with anything that speaks the OpenAI chat completions API
   (OpenAI, Ollama, vLLM, LM Studio, llama.cpp, OpenRouter, Groq and others). It also works with any
@@ -32,10 +32,11 @@ questions by hand. uji gives you a test suite for that:
 - **Matrix runs.** Every test runs against every prompt and provider unless you pin it, so comparing
   two models or two versions of a prompt takes one command.
 - **Cached answers.** Change an assertion and re-run without paying for the same answers again.
-- **Built for CI.** uji exits 1 on failure. It writes JUnit XML, a Markdown summary for the job page,
-  and a self-contained HTML report, and `uji compare` catches regressions between two runs.
+- **Built for CI.** Verdict exits 1 on failure. It writes JUnit XML, a Markdown summary for the job
+  page, and a self-contained HTML report, and `verdict compare` catches regressions between two
+  runs.
 - **Clear errors.** A config mistake points at the file, the line and the test:
-  `uji.yaml:14: tests[2] (refund).assert[0]: unknown assertion type 'contians'; did you mean 'contains'?`
+  `verdict.yaml:14: tests[2] (refund).assert[0]: unknown assertion type 'contians'; did you mean 'contains'?`
 - **Small.** It has two dependencies, `httpx` and `pyyaml`, and is typed throughout.
 
 ## Install
@@ -43,25 +44,25 @@ questions by hand. uji gives you a test suite for that:
 You need Python 3.11 or newer.
 
 ```sh
-pip install git+https://github.com/ryanputraa/uji
+pip install git+https://github.com/ryanputraa/rb-verdict
 ```
 
-To pin a release, add its tag, for example `git+https://github.com/ryanputraa/uji@v0.1.0`. Each
-[release](https://github.com/ryanputraa/uji/releases) also has a wheel attached, which you can
-`pip install` directly. uji is not on PyPI.
+To pin a release, add its tag, for example `git+https://github.com/ryanputraa/rb-verdict@v0.1.0`.
+Each [release](https://github.com/ryanputraa/rb-verdict/releases) also has a wheel attached, which
+you can `pip install` directly. Verdict is not on PyPI.
 
 ## Quick start
 
 The repository has an example suite for a coffee shop's support bot, along with a small stand-in
-for a model server. The stand-in lets you try uji offline and for free. The run below used that
+for a model server. The stand-in lets you try Verdict offline and for free. The run below used that
 stand-in, not a real model. Its `kopi-mini` model is scripted to make two mistakes, so you can see
 what failures look like.
 
 ```sh
-git clone https://github.com/ryanputraa/uji && cd uji
+git clone https://github.com/ryanputraa/rb-verdict && cd rb-verdict
 pip install .
 python examples/support-bot/fake_server.py &      # stand-in model server on 127.0.0.1:8765
-uji run -c examples/support-bot/uji.yaml --html report.html
+verdict run -c examples/support-bot/verdict.yaml --html report.html
 ```
 
 ```text
@@ -94,9 +95,9 @@ roast day
 The exit code is 1 because something failed. Run the same command again and the answers come from
 the cache. Stop the stand-in server with `kill %1`.
 
-To start your own suite, run `uji init`. It writes a starter `uji.yaml` that points at
+To start your own suite, run `verdict init`. It writes a starter `verdict.yaml` that points at
 [Ollama](https://ollama.com) on your machine. Change `base_url` and `model` to whatever you run, and
-then run `uji run`.
+then run `verdict run`.
 
 ## Configuration
 
@@ -272,7 +273,7 @@ reads the draft-07 and draft-04 spellings, such as tuple `items`, `additionalIte
 - `allOf`, `anyOf`, `oneOf`, `not`, and `if`/`then`/`else`
 - `$ref` and `$defs` within the same schema
 
-A schema with a keyword uji doesn't check is reported as a config error, not silently passed.
+A schema with a keyword Verdict doesn't check is reported as a config error, not silently passed.
 `format` is accepted as an annotation and isn't checked.
 
 ### Judge rubrics
@@ -283,15 +284,15 @@ assertion (`provider: grader`) or in `defaults.judge`. Mark that provider `judge
 that tests don't also run against it. Pick a judge at least as capable as the model being graded,
 and give it `temperature: 0`.
 
-Graders don't always follow the format, so uji reads the verdict leniently. It accepts JSON
-surrounded by prose or wrapped in a code fence, and `"pass": "yes"`. It reads scores written as
+Graders don't always follow the format, so Verdict reads the grader's verdict leniently. It accepts
+JSON surrounded by prose or wrapped in a code fence, and `"pass": "yes"`. It reads scores written as
 `0.8`, `8/10`, `80%`, or on a 0 to 10 or 0 to 100 scale. A reply that says only PASS or only FAIL
-also counts. A verdict uji can't read fails the check, and the reason shows the grader's reply.
+also counts. A verdict that can't be read fails the check, and the reason shows the grader's reply.
 
 ### Python checks
 
 ```python
-# checks.py, next to uji.yaml
+# checks.py, next to verdict.yaml
 import json
 
 
@@ -340,15 +341,15 @@ Every provider also takes these settings:
 Settings can use `${VAR}` and `${VAR:-default}` to read environment variables. Keep API keys in
 the environment and refer to them by name. Don't write them into the config.
 
-**openai.** uji retries 408, 409, 429 and 5xx responses and network errors with exponential
+**openai.** Verdict retries 408, 409, 429 and 5xx responses and network errors with exponential
 backoff. It honours `Retry-After`, as a number of seconds or as a date. A 401 with no API key in the
 environment says so. Answers given as content parts are joined, and a `refusal` field is treated as
 the answer.
 
-**command.** uji writes the prompt to the program's stdin and reads the answer from stdout. The
-system prompt and messages also go in the environment as `UJI_PROMPT`, `UJI_SYSTEM` and
-`UJI_MESSAGES` (a JSON list), when each is under 64 KB. A non-zero exit fails the case, with the end
-of stderr as the reason. Test data never goes through a shell. On a timeout, uji kills the
+**command.** Verdict writes the prompt to the program's stdin and reads the answer from stdout. The
+system prompt and messages also go in the environment as `VERDICT_PROMPT`, `VERDICT_SYSTEM` and
+`VERDICT_MESSAGES` (a JSON list), when each is under 64 KB. A non-zero exit fails the case, with the
+end of stderr as the reason. Test data never goes through a shell. On a timeout, Verdict kills the
 program's whole process group. Commands aren't cached by default, because an agent may have side
 effects or read live data.
 
@@ -357,8 +358,8 @@ that case is marked as an error and the rest of the run carries on.
 
 ## Caching
 
-uji caches answers in `.uji/cache.db`, a SQLite file. You can move it with `--cache-dir`, skip it
-for one run with `--no-cache`, or empty it with `uji cache clear`.
+Verdict caches answers in `.verdict/cache.db`, a SQLite file. You can move it with `--cache-dir`,
+skip it for one run with `--no-cache`, or empty it with `verdict cache clear`.
 
 The cache key covers everything that can change an answer: the provider's id and type, the model,
 every request setting, `base_url`, `headers`, `extra_body`, the command and its `env`, and the exact
@@ -373,11 +374,11 @@ need the same answer.
 ## Reports
 
 ```sh
-uji run -o results.json            # every result as JSON, for `uji compare`
-uji run --junit junit.xml          # JUnit XML for CI test reporters
-uji run --markdown summary.md      # a Markdown summary, appended (use $GITHUB_STEP_SUMMARY)
-uji run --html report.html         # a self-contained HTML report
-uji run -v                         # print every answer in the terminal
+verdict run -o results.json            # every result as JSON, for `verdict compare`
+verdict run --junit junit.xml          # JUnit XML for CI test reporters
+verdict run --markdown summary.md      # a Markdown summary, appended (use $GITHUB_STEP_SUMMARY)
+verdict run --html report.html         # a self-contained HTML report
+verdict run -v                         # print every answer in the terminal
 ```
 
 The HTML report is one file with no external requests. It has a card for each provider, filters
@@ -393,24 +394,24 @@ stays valid.
 ## Command line
 
 ```sh
-uji run                                   # uji.yaml in this folder
-uji run -c evals/support.yaml             # another config
-uji run -p local -p hosted                # only these providers
-uji run --prompt support-v2               # only this prompt
-uji run -k refund -k wifi                 # only tests whose name contains one of these
-uji run --list                            # show the cases that would run, and stop
-uji run -j 8                              # 8 requests in flight
-uji run --min-pass-rate 0.9               # pass when 90% of cases pass
-uji compare main.json branch.json         # exit 1 if anything that passed now fails
-uji init                                  # write a starter uji.yaml
-uji cache clear                           # empty the answer cache
+verdict run                                   # verdict.yaml in this folder
+verdict run -c evals/support.yaml             # another config
+verdict run -p local -p hosted                # only these providers
+verdict run --prompt support-v2               # only this prompt
+verdict run -k refund -k wifi                 # only tests whose name contains one of these
+verdict run --list                            # show the cases that would run, and stop
+verdict run -j 8                              # 8 requests in flight
+verdict run --min-pass-rate 0.9               # pass when 90% of cases pass
+verdict compare main.json branch.json         # exit 1 if anything that passed now fails
+verdict init                                  # write a starter verdict.yaml
+verdict cache clear                           # empty the answer cache
 ```
 
 Exit codes:
 
-- `uji run` exits 0 when everything passed (or the minimum pass rate was met) and 1 when something
-  failed.
-- `uji compare` exits 0 when nothing regressed and 1 when something did.
+- `verdict run` exits 0 when everything passed (or the minimum pass rate was met) and 1 when
+  something failed.
+- `verdict compare` exits 0 when nothing regressed and 1 when something did.
 - Both exit 2 on a config or usage error, and 130 when interrupted.
 
 ## In CI
@@ -418,8 +419,8 @@ Exit codes:
 Run the suite and put the summary on the job page:
 
 ```yaml
-- run: pip install git+https://github.com/ryanputraa/uji
-- run: uji run --junit uji.xml --markdown "$GITHUB_STEP_SUMMARY"
+- run: pip install git+https://github.com/ryanputraa/rb-verdict
+- run: verdict run --junit verdict.xml --markdown "$GITHUB_STEP_SUMMARY"
   env:
     OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 ```
@@ -430,30 +431,31 @@ perfect score, run the main branch's suite in the same job and compare the two:
 ```yaml
 - uses: actions/checkout@v4
   with: {fetch-depth: 0}
-- run: pip install git+https://github.com/ryanputraa/uji
+- run: pip install git+https://github.com/ryanputraa/rb-verdict
 - run: git worktree add /tmp/main origin/main
 - run: |
-    uji run -c /tmp/main/uji.yaml -o main.json --min-pass-rate 0
-    uji run -o pr.json --min-pass-rate 0
-    uji compare main.json pr.json --markdown "$GITHUB_STEP_SUMMARY"
+    verdict run -c /tmp/main/verdict.yaml -o main.json --min-pass-rate 0
+    verdict run -o pr.json --min-pass-rate 0
+    verdict compare main.json pr.json --markdown "$GITHUB_STEP_SUMMARY"
   env:
     OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-`--min-pass-rate 0` records the results without failing the step, so `uji compare` makes the
-call. Paths in each config are relative to that config. Both runs share the cache, so prompts
-that didn't change are only asked once. `uji compare` matches results by test name, prompt id and
+`--min-pass-rate 0` records the results without failing the step, so `verdict compare` makes the
+call. Paths in each config are relative to that config. Both runs share the cache, so prompts that
+didn't change are only asked once. `verdict compare` matches results by test name, prompt id and
 provider id. It lists regressions, fixes, cases that still fail, new cases and removed cases, along
 with the change in pass rate and average score.
 
 ### Offline, repeatable runs with kaset
 
 [kaset](https://github.com/ryanputraa/kaset) is a record/replay proxy for model APIs. It sets
-`OPENAI_BASE_URL` for the command it runs. uji's `openai` provider uses that variable when
-`base_url` isn't set, so the two work together with no change to uji. Record once with a real key:
+`OPENAI_BASE_URL` for the command it runs. Verdict's `openai` provider uses that variable when
+`base_url` isn't set, so the two work together with no change to Verdict. Record once with a
+real key:
 
 ```sh
-OPENAI_API_KEY=sk-... kaset run -- uji run --no-cache
+OPENAI_API_KEY=sk-... kaset run -- verdict run --no-cache
 git add .kaset                 # review and commit the recordings
 ```
 
@@ -463,13 +465,13 @@ error instead of a stale pass.
 
 ```yaml
 - run: go install github.com/ryanputraa/kaset/cmd/kaset@latest
-- run: kaset run -- uji run --no-cache --junit uji.xml   # replay mode, because CI is set
+- run: kaset run -- verdict run --no-cache --junit verdict.xml   # replay mode, because CI is set
 ```
 
 Under kaset, pass `--no-cache`. kaset is the cache there, and because its port changes from run to
-run, uji's own cache would only collect entries it never reuses. For a provider that needs a fixed
-`base_url` locally, write `base_url: ${OPENAI_BASE_URL:-http://localhost:11434/v1}` so that kaset
-can still redirect it, as `examples/support-bot` does. Judge calls go through kaset too, so a
+run, Verdict's own cache would only collect entries it never reuses. For a provider that needs a
+fixed `base_url` locally, write `base_url: ${OPENAI_BASE_URL:-http://localhost:11434/v1}` so that
+kaset can still redirect it, as `examples/support-bot` does. Judge calls go through kaset too, so a
 replayed run gives the same results every time.
 
 ## Examples
@@ -503,15 +505,16 @@ test, not a classifier.
 **Does `latency` work with the cache?** A cached answer has no fresh latency, so `latency` checks
 pass on cached answers. Use `--no-cache` when you want to measure.
 
-**Streaming, images, tool calls?** Not supported. uji sends a chat completion request and grades
+**Streaming, images, tool calls?** Not supported. Verdict sends a chat completion request and grades
 the text that comes back.
 
 **Which platforms?** CI runs on Linux with Python 3.11 to 3.13. The `command` provider's timeout
 kills the whole process group on POSIX systems. On Windows it kills only the process itself.
 
 **How does it compare to promptfoo?** [promptfoo](https://github.com/promptfoo/promptfoo) is a much
-larger Node.js toolkit with many providers, a web UI and red-teaming. uji is a small Python package
-that covers the core loop (YAML cases, assertions, caching and CI reports) with two dependencies.
+larger Node.js toolkit with many providers, a web UI and red-teaming. Verdict is a small Python
+package that covers the core loop (YAML cases, assertions, caching and CI reports) with two
+dependencies.
 
 ## Development
 

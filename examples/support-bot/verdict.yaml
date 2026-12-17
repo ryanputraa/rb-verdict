@@ -1,7 +1,7 @@
 # Two models answering a coffee shop's support questions, graded with checks and a judge.
 # Runs offline against the stand-in server next to this file:
 #   python examples/support-bot/fake_server.py &
-#   uji run -c examples/support-bot/uji.yaml
+#   verdict run -c examples/support-bot/verdict.yaml
 # For real models, change base_url and model, or set OPENAI_BASE_URL (that's how kaset plugs in).
 description: Toko Kopi Senja support bot
 

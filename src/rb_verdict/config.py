@@ -1,4 +1,4 @@
-"""Reading ``uji.yaml``: providers, prompts, defaults and tests (inline or from CSV, YAML or JSONL files).
+"""Reading ``verdict.yaml``: providers, prompts, defaults and tests (inline or from CSV, YAML or JSONL files).
 
 Everything is checked when the config loads, and a problem is reported with the file, the line and
 the place in the config, so a typo fails in a second instead of silently passing a test.
@@ -67,7 +67,7 @@ PROMPT_KEYS = {"id", "template", "file", "system"}
 # --- YAML -------------------------------------------------------------------------------------
 #
 # PyYAML follows YAML 1.1, where `yes`, `no`, `on` and `off` are booleans, `12:30` is the number 750,
-# `010` is 8 and `2026-11-12` is a date. In test data those are almost always meant as text, so uji
+# `010` is 8 and `2026-11-12` is a date. In test data those are almost always meant as text, so Verdict
 # reads YAML with the YAML 1.2 core rules instead: only true/false are booleans, numbers are decimal
 # (or 0x/0o), and dates stay strings. Mappings remember their line, and duplicate keys are an error.
 
@@ -123,7 +123,7 @@ _Loader.add_constructor("tag:yaml.org,2002:map", _map)
 
 
 def load_yaml(text: str, name: str) -> Any:
-    """Parse YAML with uji's rules (see above), naming the file and line in any error."""
+    """Parse YAML with Verdict's rules (see above), naming the file and line in any error."""
     try:
         return yaml.load(text, Loader=_Loader)  # a SafeLoader subclass: no arbitrary objects
     except yaml.YAMLError as e:
@@ -138,7 +138,7 @@ def load_yaml(text: str, name: str) -> Any:
 
 @dataclass(frozen=True)
 class _Loc:
-    """Where a value came from, for errors: ``uji.yaml:23: tests[2] (refund policy).assert[0]: ...``."""
+    """Where a value came from, for errors: ``verdict.yaml:23: tests[2] (refund policy).assert[0]: ...``."""
 
     file: str
     line: int | None = None
@@ -207,7 +207,7 @@ def load(path: str | Path) -> Config:
     try:
         text = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError as e:
-        raise ConfigError(f"{path} not found; `uji init` writes a starter config") from e
+        raise ConfigError(f"{path} not found; `verdict init` writes a starter config") from e
     except (OSError, UnicodeDecodeError) as e:
         raise ConfigError(f"can't read {path}: {e}") from e
     raw = load_yaml(text, path.name) or {}
@@ -484,8 +484,8 @@ def _tests_from_file(path: Path, loc: _Loc) -> list[tuple[Any, _Loc]]:
 
 
 STARTER = """\
-# uji: tests for prompts and agents. Run with `uji run`.
-# Reference: https://github.com/ryanputraa/uji#configuration
+# Verdict: tests for prompts and agents. Run with `verdict run`.
+# Reference: https://github.com/ryanputraa/rb-verdict#configuration
 description: Support bot answers
 
 providers:

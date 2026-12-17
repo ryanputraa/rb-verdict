@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from uji.assertions import AssertionConfigError, Context, evaluate, extract_json, parse_verdict
-from uji.providers import Completion, Echo
+from rb_verdict.assertions import AssertionConfigError, Context, evaluate, extract_json, parse_verdict
+from rb_verdict.providers import Completion, Echo
 
 
 def ctx(latency=10.0, cached=False, providers=None, base=Path(".")):
@@ -306,7 +306,7 @@ async def test_weight_is_reported():
 
 
 def test_judge_prompt_keeps_slot_like_text_in_the_answer_and_question():
-    from uji.assertions import judge_prompt
+    from rb_verdict.assertions import judge_prompt
 
     text = judge_prompt("Is polite {x}", "I say {rubric} and {{braces}}", "Write {answer} literally")
     assert "Write {answer} literally" in text

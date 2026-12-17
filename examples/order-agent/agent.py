@@ -1,6 +1,6 @@
 """A tiny rule-based order agent for a coffee shop, standing in for your real agent.
 
-uji's command provider sends the customer's message on stdin and reads the reply from stdout, so
+Verdict's command provider sends the customer's message on stdin and reads the reply from stdout, so
 anything you can run from a shell can be tested the same way.
 """
 

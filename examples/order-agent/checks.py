@@ -1,4 +1,4 @@
-"""Custom checks live in your repo; uji loads them with `type: python`."""
+"""Custom checks live in your repo; Verdict loads them with `type: python`."""
 
 
 def total_matches_items(answer: str, vars: dict) -> tuple[bool, str]:

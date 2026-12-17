@@ -1,7 +1,7 @@
 """What changed between two runs: the check to put in front of a prompt change.
 
 Results are matched by test name, prompt id and provider id. A result that passed before and
-doesn't now (failed, or errored) is a regression; ``uji compare`` exits 1 when there is one.
+doesn't now (failed, or errored) is a regression; ``verdict compare`` exits 1 when there is one.
 """
 
 from __future__ import annotations

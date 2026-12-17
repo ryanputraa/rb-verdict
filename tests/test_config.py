@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from uji.config import STARTER, ConfigError, load, parse
+from rb_verdict.config import STARTER, ConfigError, load, parse
 
 
-def write(tmp_path, text, name="uji.yaml"):
+def write(tmp_path, text, name="verdict.yaml"):
     path = tmp_path / name
     path.write_text(text)
     return path
@@ -75,12 +75,12 @@ def test_errors(tmp_path, text, message):
 
 
 def test_missing_file():
-    with pytest.raises(ConfigError, match="uji init"):
-        load("/nonexistent/uji.yaml")
+    with pytest.raises(ConfigError, match="verdict init"):
+        load("/nonexistent/verdict.yaml")
 
 
 def test_default_prompt_passes_the_prompt_var():
-    config = parse({"providers": ["echo"], "tests": [{"vars": {"prompt": "hi"}}]}, Path("x/uji.yaml"))
+    config = parse({"providers": ["echo"], "tests": [{"vars": {"prompt": "hi"}}]}, Path("x/verdict.yaml"))
     assert config.prompts[0].template == "{{ prompt }}"
     assert config.base_dir == Path("x")
 
@@ -92,7 +92,7 @@ def test_single_key_assertion_shorthand(tmp_path):
 
 def test_example_configs_load():
     root = Path(__file__).parent.parent / "examples"
-    for path in root.glob("*/uji.yaml"):
+    for path in root.glob("*/verdict.yaml"):
         assert load(path).tests, path
 
 
@@ -130,7 +130,7 @@ tests:
 
 
 def test_duplicate_keys_are_errors(tmp_path):
-    with pytest.raises(ConfigError, match=r"uji.yaml:5: duplicate key 'vars'"):
+    with pytest.raises(ConfigError, match=r"verdict.yaml:5: duplicate key 'vars'"):
         load(write(tmp_path, BASE + "tests:\n  - name: a\n    vars: {q: 1}\n    vars: {q: 2}\n"))
 
 
@@ -152,12 +152,12 @@ def test_yaml_anchors_and_merge_keys_still_work(tmp_path):
         # typos that used to be ignored, so the test ran with no assertions and passed
         (
             BASE + "tests:\n  - name: a\n    asserts: [is-json]\n",
-            r"uji.yaml:3: tests\[0\]: unknown test setting 'asserts'; did you mean 'assert'\?",
+            r"verdict.yaml:3: tests\[0\]: unknown test setting 'asserts'; did you mean 'assert'\?",
         ),
         (BASE + "test:\n  - name: a\n", "unknown top-level setting 'test'; did you mean 'tests'"),
         (
             BASE + "tests:\n  - name: refund\n    assert:\n      - type: contians\n        value: x\n",
-            r"uji.yaml:5: tests\[0\] \(refund\).assert\[0\]: "
+            r"verdict.yaml:5: tests\[0\] \(refund\).assert\[0\]: "
             r"unknown assertion type 'contians'; did you mean 'contains'",
         ),
         (BASE + "tests:\n  - name: a\n    assert: [not-is-jsn]\n", "did you mean 'not-is-json'"),
@@ -207,7 +207,7 @@ def test_yaml_anchors_and_merge_keys_still_work(tmp_path):
         ("providers: [{type: echo, concurrency: 0}]\ntests: [{name: a}]\n", "concurrency"),
         (BASE + "prompts: [{id: a, template: x, file: y}]\ntests: [{name: a}]\n", "either template or file"),
         (BASE + "tests: [{name: a, prompt: shrot}]\nprompts: [{id: short, template: x}]\n", "did you mean 'short'"),
-        ("providers: [echo\n", "uji.yaml:2"),
+        ("providers: [echo\n", "verdict.yaml:2"),
     ],
 )
 def test_mistakes_are_reported_with_where_they_are(tmp_path, text, message):

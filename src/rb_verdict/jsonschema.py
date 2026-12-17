@@ -1,4 +1,4 @@
-"""The part of JSON Schema that answer checks need, so uji has no extra dependency for it.
+"""The part of JSON Schema that answer checks need, so Verdict has no extra dependency for it.
 
 Follows draft 2020-12 (and accepts the draft-07 and draft-04 spellings of the same keywords):
 

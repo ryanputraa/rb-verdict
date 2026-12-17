@@ -1,8 +1,17 @@
 # Changelog
 
-All notable changes to uji are listed here. The format follows
+All notable changes to Verdict are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Changed
+
+- Renamed the project from uji to Verdict. The repository is now `ryanputraa/rb-verdict`, the
+  distribution is `rb-verdict`, the import package is `rb_verdict` and the command is `verdict`. The
+  default config is `verdict.yaml`, the cache lives in `.verdict/`, and the `command` provider sets
+  `VERDICT_PROMPT`, `VERDICT_SYSTEM` and `VERDICT_MESSAGES`.
 
 ## [0.1.0] - 2026-12-16
 
@@ -10,12 +19,12 @@ The first release.
 
 ### Added
 
-- `uji run`: runs every test against every prompt and provider (or the ones a test pins), with
+- `verdict run`: runs every test against every prompt and provider (or the ones a test pins), with
   `-p/--provider`, `--prompt` and `-k/--filter` to narrow the matrix, `--list` to preview it, and
   `--min-pass-rate` to gate on a share of passing cases.
 - YAML configs with defaults, shorthand assertions, and tests from CSV, YAML or JSONL files. Config
   errors name the file, the line and the path, such as
-  `uji.yaml:14: tests[2] (refund).assert[0]: unknown assertion type 'contians'; did you mean 'contains'?`.
+  `verdict.yaml:14: tests[2] (refund).assert[0]: unknown assertion type 'contians'; did you mean 'contains'?`.
 - Prompt templates with `{{ var }}`, dotted paths, the `json`, `upper`, `lower` and `trim` filters,
   and `\{{` for a literal brace. A missing variable or unknown filter is an error.
 - 22 assertion types: `equals`, `contains`, `icontains`, `contains-any`, `contains-all`,
@@ -37,10 +46,11 @@ The first release.
   run are sent once.
 - Reports: terminal, JSON (`-o`), JUnit XML, Markdown (for `$GITHUB_STEP_SUMMARY`) and a
   self-contained HTML report with filters, a search box and a strict Content Security Policy.
-- `uji compare` to find regressions between two runs, with `--markdown` for pull request summaries.
-- `uji init` to write a starter config and `uji cache clear` to empty the cache.
+- `verdict compare` to find regressions between two runs, with `--markdown` for pull request summaries.
+- `verdict init` to write a starter config and `verdict cache clear` to empty the cache.
 - Examples: a support bot that runs offline against a small stand-in server, an order agent tested
   through the `command` provider, and a JSON extraction suite comparing two models and two prompts.
 - Type hints throughout, checked with `mypy --strict`, and a `py.typed` marker.
 
-[0.1.0]: https://github.com/ryanputraa/uji/releases/tag/v0.1.0
+[Unreleased]: https://github.com/ryanputraa/rb-verdict/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ryanputraa/rb-verdict/releases/tag/v0.1.0

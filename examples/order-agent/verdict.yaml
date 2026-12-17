@@ -1,5 +1,5 @@
 # Runs offline: the "model" is agent.py, called once per test.
-#   uji run -c examples/order-agent/uji.yaml
+#   verdict run -c examples/order-agent/verdict.yaml
 description: Coffee shop order agent
 
 providers:

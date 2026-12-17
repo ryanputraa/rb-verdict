@@ -4,7 +4,7 @@ import sys
 import httpx
 import pytest
 
-from uji.providers import Command, Echo, Message, ProviderError, make_provider
+from rb_verdict.providers import Command, Echo, Message, ProviderError, make_provider
 
 
 def chat_reply(text, **usage):
@@ -75,7 +75,7 @@ async def test_command_provider(tmp_path):
     script = tmp_path / "agent.py"
     script.write_text(
         "import os, sys\nprompt = sys.stdin.read()\n"
-        "print(f\"[{os.environ['UJI_SYSTEM']}] {prompt.upper()} {os.environ.get('EXTRA', '')}\")\n"
+        "print(f\"[{os.environ['VERDICT_SYSTEM']}] {prompt.upper()} {os.environ.get('EXTRA', '')}\")\n"
     )
     p = Command("agent", {"command": [sys.executable, str(script)], "env": {"EXTRA": "!"}})
     out = await p.complete([Message("system", "sys"), Message("user", "halo")])
@@ -212,7 +212,7 @@ async def test_retries_network_errors_and_latency_leaves_out_the_wait(monkeypatc
         return httpx.Response(200, json=chat_reply("ok"))
 
     p = make_provider({"type": "openai", "model": "m"}, httpx.MockTransport(handler))
-    monkeypatch.setattr("uji.providers._backoff", lambda attempt, retry_after: 0.3 if retry_after else 0.0)
+    monkeypatch.setattr("rb_verdict.providers._backoff", lambda attempt, retry_after: 0.3 if retry_after else 0.0)
     out = await p.complete([Message("user", "x")])
     assert out.text == "ok" and len(calls) == 3
     assert out.latency_ms < 250  # the 0.3 s Retry-After wait isn't the model's latency
@@ -230,7 +230,7 @@ async def test_retries_network_errors_and_latency_leaves_out_the_wait(monkeypatc
 
 
 def test_backoff_reads_retry_after():
-    from uji.providers import _backoff
+    from rb_verdict.providers import _backoff
 
     assert _backoff(0, "2") == 2.0
     assert _backoff(0, "1.5") == 1.5
@@ -241,8 +241,8 @@ def test_backoff_reads_retry_after():
 
 
 async def test_command_failures_are_provider_errors(tmp_path):
-    missing = make_provider({"type": "command", "command": ["definitely-not-a-program-uji"]})
-    with pytest.raises(ProviderError, match="can't run 'definitely-not-a-program-uji'"):
+    missing = make_provider({"type": "command", "command": ["definitely-not-a-program-verdict"]})
+    with pytest.raises(ProviderError, match="can't run 'definitely-not-a-program-verdict'"):
         await missing.complete([Message("user", "x")])
     # numbers in env used to raise TypeError from the subprocess module
     numbers = make_provider(
@@ -267,8 +267,8 @@ async def test_command_gets_messages_and_big_prompts_only_on_stdin():
     code = (
         "import json, os, sys\n"
         "data = sys.stdin.read()\n"
-        "msgs = json.loads(os.environ.get('UJI_MESSAGES', '[]'))\n"
-        "print(len(data), [m['role'] for m in msgs], 'UJI_PROMPT' in os.environ)\n"
+        "msgs = json.loads(os.environ.get('VERDICT_MESSAGES', '[]'))\n"
+        "print(len(data), [m['role'] for m in msgs], 'VERDICT_PROMPT' in os.environ)\n"
     )
     p = make_provider({"type": "command", "command": [sys.executable, "-c", code]})
     out = await p.complete([Message("system", "s"), Message("user", "hi")])

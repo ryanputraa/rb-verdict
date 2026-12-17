@@ -571,7 +571,7 @@ def _python_function(ref: str, base_dir: Path) -> tuple[Callable[..., Any], str]
         return fn, name
     if not path.is_file():
         raise AssertionConfigError(f"python: {file} not found (looked in {base_dir})")
-    module_name = f"uji_checks_{hashlib.sha256(str(path).encode()).hexdigest()[:12]}"
+    module_name = f"rb_verdict_checks_{hashlib.sha256(str(path).encode()).hexdigest()[:12]}"
     module = sys.modules.get(module_name)
     if module is None:
         module_spec = importlib.util.spec_from_file_location(module_name, path)

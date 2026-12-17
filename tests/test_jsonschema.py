@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from uji.jsonschema import SchemaError, check_schema, validate
+from rb_verdict.jsonschema import SchemaError, check_schema, validate
 
 SCHEMA = {
     "type": "object",

@@ -1,6 +1,6 @@
 # Compare two models (or two prompts) on pulling structured data out of messy text.
 # Point base_url and model at whatever you run; with Ollama, `ollama pull llama3.2` first.
-#   uji run -c examples/json-extraction/uji.yaml --html report.html
+#   verdict run -c examples/json-extraction/verdict.yaml --html report.html
 description: Invoice extraction
 
 providers:

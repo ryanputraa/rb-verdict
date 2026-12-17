@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "uji"
+name = "rb-verdict"
 dynamic = ["version"]
 description = "Test prompts and AI agents like code: YAML test cases, assertions, caching, and reports your CI understands."
 readme = "README.md"
@@ -41,19 +41,19 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ryanputraa/uji"
-Repository = "https://github.com/ryanputraa/uji"
-Issues = "https://github.com/ryanputraa/uji/issues"
-Changelog = "https://github.com/ryanputraa/uji/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/ryanputraa/rb-verdict"
+Repository = "https://github.com/ryanputraa/rb-verdict"
+Issues = "https://github.com/ryanputraa/rb-verdict/issues"
+Changelog = "https://github.com/ryanputraa/rb-verdict/blob/main/CHANGELOG.md"
 
 [project.scripts]
-uji = "uji.cli:main"
+verdict = "rb_verdict.cli:main"
 
 [tool.hatch.version]
-path = "src/uji/__init__.py"
+path = "src/rb_verdict/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/uji"]
+packages = ["src/rb_verdict"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "examples", "README.md", "CHANGELOG.md", "LICENSE", "pyproject.toml"]
@@ -66,7 +66,7 @@ testpaths = ["tests"]
 filterwarnings = ["error::pytest.PytestUnraisableExceptionWarning", "error::ResourceWarning"]
 
 [tool.coverage.run]
-source = ["uji"]
+source = ["rb_verdict"]
 branch = true
 
 [tool.coverage.report]

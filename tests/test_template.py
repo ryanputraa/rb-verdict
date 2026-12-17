@@ -1,6 +1,6 @@
 import pytest
 
-from uji.template import TemplateError, has_placeholder, render, render_deep
+from rb_verdict.template import TemplateError, has_placeholder, render, render_deep
 
 
 def test_fills_placeholders():

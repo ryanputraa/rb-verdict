@@ -22,9 +22,9 @@ jobs:
       - run: python -m build
       - name: Check the tag matches the package version
         run: |
-          version="$(python -c 'import uji; print(uji.__version__)')"
+          version="$(python -c 'import rb_verdict; print(rb_verdict.__version__)')"
           if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match version $version in src/uji/__init__.py" >&2
+            echo "tag $GITHUB_REF_NAME does not match version $version in src/rb_verdict/__init__.py" >&2
             exit 1
           fi
       - name: Create the release
@@ -37,5 +37,5 @@ jobs:
             /^## / { on = 0 }
             on && !/^\[[^]]*\]: /
           ' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "uji $version" > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --title "uji $version" --notes-file notes.md
+          [ -s notes.md ] || echo "Verdict $version" > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Verdict $version" --notes-file notes.md
