@@ -290,6 +290,7 @@ class Runner:
         self._inflight[key] = future
         try:
             completion = await self._limited(provider, messages)
+            self.cache.put(key, completion)  # inside the try, so a failed write never leaves others waiting
         except asyncio.CancelledError:
             future.cancel()
             raise
@@ -299,7 +300,6 @@ class Runner:
             raise
         finally:
             del self._inflight[key]
-        self.cache.put(key, completion)
         future.set_result(completion)
         return completion
 

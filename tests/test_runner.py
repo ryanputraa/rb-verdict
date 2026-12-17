@@ -410,3 +410,23 @@ async def test_assertion_problems_mark_the_case_as_an_error(monkeypatch):
     assert results["judge down"].error.startswith("judge: gone:")
     assert results["crash"].error == "assertion ends-with: RuntimeError: boom"
     assert not any(r.passed for r in results.values())
+
+
+async def test_a_failed_cache_write_does_not_leave_identical_requests_waiting(monkeypatch):
+    class BrokenCache(Cache):
+        def put(self, key, completion):
+            raise OSError("disk full")
+
+    slow = Slow("bot", {}, delay=0.05)
+    fake_providers(monkeypatch, {"bot": slow})
+    cfg = parse(
+        {
+            "providers": [{"id": "bot", "type": "echo"}],
+            "tests": [{"name": f"t{i}", "vars": {"prompt": "same"}} for i in range(3)],
+        },
+        Path("verdict.yaml"),
+    )
+    with BrokenCache(":memory:") as cache:
+        run = await asyncio.wait_for(Runner(cfg, cache=cache).run(), 5)
+    assert slow.calls == 1
+    assert [r.error for r in run.results] == ["bot: OSError: disk full"] * 3

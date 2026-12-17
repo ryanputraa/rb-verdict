@@ -17,6 +17,8 @@ All notable changes to Verdict are listed here. The format follows
 
 - A Python check that returns a dict with both `pass` and `score` keeps its score. The score used to
   be replaced by 1 or 0, which skewed weighted scores and made a check's `threshold` meaningless.
+- A run no longer hangs when writing an answer to the cache fails while other cases wait for the same
+  request. Every case that shares the request now reports the error.
 
 ## [0.1.0] - 2026-12-16
 
